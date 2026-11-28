@@ -4,7 +4,7 @@ interface Props {
   tick?: number;
 }
 
-const { color = "var(--boat-color, #000)", tick = 0.3 } = Astro.props;
+const { color = "var(--boat-color, var(--text))", tick = 0.3 } = Astro.props;
 
 const PX = 3; 
 const H = 30; 
