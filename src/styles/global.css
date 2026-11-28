@@ -73,3 +73,16 @@ body {
 * {
   box-sizing: border-box;
 }
+
+
+.marquee .marquee-text {
+  animation: marquee var(--dur) ease-in-out infinite alternate;
+}
+@keyframes marquee {
+  0%, 15% { transform: translateX(0); }
+  85%, 100% { transform: translateX(var(--shift)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .marquee .marquee-text { animation: none; }
+  .marquee-box { text-overflow: ellipsis; }
+}
