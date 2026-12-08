@@ -5,7 +5,7 @@ interface Props {
 	pixelSize?: number;
 }
 
-const { color = "var(--boat-color, var(--text))", height = 160, pixelSize = 2 } = Astro.props;
+const { color = "var(--boat-color, var(--text))", height = 180, pixelSize = 2 } = Astro.props;
 
 const config = JSON.stringify({ height, pixelSize });
 ---
@@ -63,10 +63,15 @@ const config = JSON.stringify({ height, pixelSize });
 	];
 
 	const FRAME_MS = 1000 / 15;
-	const DISSOLVE = 0.12;
-	const SRC_H = 510; // source px that map to the full canvas height; bigger = smaller boat, headroom above the masts
-	const HORIZON = 0.54;
-	const WATERLINE = 0.84;
+	const DISSOLVE = 0.35; // share of the canvas height over which ink scatters away toward the top edge
+	const SCALE = 0.2; // css px per source px = boat size; extra canvas height becomes sky
+	const HORIZON_SRC = 141; // horizon sits this many source px above the waterline (as in the footage)
+	const REFLECT = 16; // css px of water kept under the hull for the reflection
+
+	// ambience. birds: [x share, y share of sky, speed cells/s]; the first three fly as a flock
+	const BIRDS = [[0.3, 0.3, 6], [0.27, 0.38, 6], [0.33, 0.24, 6], [0.7, 0.45, 4]];
+	const WINGS = [[[-3, -1], [-2, -1], [-1, 0], [0, 1], [1, 0], [2, -1], [3, -1]], [[-3, 1], [-2, 0], [-1, -1], [0, 0], [1, -1], [2, 0], [3, 1]]];
+	const hash = (x: number, y: number, k: number) => (Math.imul((x * 73856093) ^ (y * 19349663) ^ (k * 83492791), 2654435761) >>> 0) / 4294967296;
 
 	function init(canvas: HTMLCanvasElement) {
 		const cfg = JSON.parse(canvas.dataset.config!);
@@ -78,7 +83,7 @@ const config = JSON.stringify({ height, pixelSize });
 		const paths = BOAT.map(([d, v]) => [new Path2D(d), v] as const);
 
 		const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-		let W = 0, H = 0, wl = 0, hz = 0, ink = 0xff000000, last = 0, raf = 0, t = 0;
+		let W = 0, H = 0, wl = 0, hz = 0, s = 0, sailX = 0, islandX = 0, ink = 0xff000000, last = 0, raf = 0, t = 0;
 		let img: ImageData, buf: Uint32Array, boat: Float32Array;
 
 		const readInk = () => {
@@ -90,7 +95,6 @@ const config = JSON.stringify({ height, pixelSize });
 
 		// rasterize the boat into a tone map (-1 = no boat), bobbing and rolling a little around the waterline
 		const paintBoat = () => {
-			const s = H / SRC_H;
 			octx.setTransform(1, 0, 0, 1, 0, 0);
 			octx.clearRect(0, 0, W, H);
 			octx.translate(W / 2, wl + Math.sin(t * 0.9) * 0.8);
@@ -107,8 +111,10 @@ const config = JSON.stringify({ height, pixelSize });
 		const resize = () => {
 			W = Math.ceil(innerWidth / cfg.pixelSize);
 			H = Math.ceil(cfg.height / cfg.pixelSize);
-			wl = Math.round(H * WATERLINE);
-			hz = H * HORIZON;
+			s = SCALE / cfg.pixelSize;
+			wl = H - Math.round(REFLECT / cfg.pixelSize);
+			hz = wl - HORIZON_SRC * s;
+			islandX = W / 2 + Math.min(105, W * 0.3);
 			canvas.width = off.width = W;
 			canvas.height = off.height = H;
 			img = ctx.createImageData(W, H);
@@ -119,13 +125,36 @@ const config = JSON.stringify({ height, pixelSize });
 			if (reduced) draw();
 		};
 
+		// smooth value noise, 0..1
+		const noise = (x: number, y: number) => {
+			const xi = Math.floor(x), yi = Math.floor(y), u = (x - xi) ** 2 * (3 - 2 * (x - xi)), v = (y - yi) ** 2 * (3 - 2 * (y - yi));
+			const a = hash(xi, yi, 7), b = hash(xi + 1, yi, 7), c = hash(xi, yi + 1, 7), d = hash(xi + 1, yi + 1, 7);
+			return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+		};
+
+		// cloud density 0..1: wide soft streaks of noise drifting right, only in the middle band of the sky
+		const cloud = (x: number, y: number) => {
+			const band = 1 - Math.abs(y / hz - 0.55) / 0.42;
+			if (band <= 0) return 0;
+			const px = x * 0.014 + t * 0.02, py = y * 0.075;
+			const n = noise(px, py) * 0.65 + noise(px * 2.3 + 5, py * 2.3) * 0.35;
+			return Math.min(Math.max((n * band - 0.3) * 3.5, 0), 1);
+		};
+
 		// brightness 0..1 (1 = paper, 0 = full ink)
 		const lum = (x: number, y: number) => {
 			if (boat[y * W + x] >= 0) return boat[y * W + x];
-			if (y < hz) return 0.95 - 0.3 * (y / hz) ** 2.5;
+			if (y < hz) {
+				const up = hz - y;
+				const ii = Math.abs(x - islandX) / 28;
+				if (ii < 1 && up < 10 * (1 - ii ** 1.6)) return 0.4; // headland
+				const sx = Math.abs(x - sailX);
+				if ((up < 1.5 && sx <= 3) || (up >= 1.5 && up <= 6 && sx <= (6 - up) * 0.5)) return 0.25; // distant sail
+				return 0.95 - 0.3 * (y / hz) ** 2.5 - 0.4 * cloud(x, y);
+			}
 			const d = (y - hz) / (H - hz);
 			const rip = Math.sin(y * 1.9 - t * 1.2 + Math.sin(x * 0.05 + t * 0.4) * 2 + Math.sin(x * 0.013) * 3) * 0.5 + 0.5;
-			const sea = 0.78 - 0.28 * d + (rip - 0.5) * (0.1 + 0.18 * d);
+			const sea = 0.78 - 0.28 * d + (rip - 0.5) * (0.1 + 0.18 * d) + (hash(x, y, Math.floor(t * 2)) < 0.02 ? 0.4 : 0); // glints
 			if (y < wl) return sea;
 			// reflection: mirror the boat across the waterline and wobble it sideways
 			const yy = 2 * wl - y;
@@ -136,15 +165,23 @@ const config = JSON.stringify({ height, pixelSize });
 
 		const draw = () => {
 			if (!W) return;
+			sailX = ((W * 0.2 + t * 1.5) % (W + 16)) - 8;
 			for (let y = 0; y < H; y++) {
-				const fadeY = Math.min(y / H / DISSOLVE, 1);
+				const keep = Math.min(y / (H * DISSOLVE), 1) ** 1.5; // chance an ink pixel survives, 0 at the top edge
 				const row = BAYER[y & 7];
 				for (let x = 0; x < W; x++) {
-					let l = lum(x, y);
-					l += (1 - l) * (1 - fadeY);
-					buf[y * W + x] = l < row[x & 7] ? ink : 0;
+					buf[y * W + x] = lum(x, y) < row[x & 7] && (keep >= 1 || hash(x, y, 1) < keep) ? ink : 0;
 				}
 			}
+			// birds are drawn straight on top, flapping between two frames
+			BIRDS.forEach(([bx, by, v], i) => {
+				const px = Math.floor(((bx * W + v * t) % (W + 12)) - 6);
+				const py = Math.round(by * hz + Math.sin(t * 0.8 + i) * 1.5);
+				for (const [dx, dy] of WINGS[(Math.floor(t * 4) + i) & 1]) {
+					const X = px + dx, Y = py + dy;
+					if (X >= 0 && X < W && Y >= 0 && Y < H) buf[Y * W + X] = ink;
+				}
+			});
 			ctx.putImageData(img, 0, 0);
 		};
 
