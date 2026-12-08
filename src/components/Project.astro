@@ -3,12 +3,11 @@ import Tooltip from "./Tooltip.astro";
 
 interface Props {
 	title: string;
-	tags: string[];
 	description: string;
 	link: string;
 }
 
-const { title, tags, description, link } = Astro.props;
+const { title, description, link } = Astro.props;
 ---
 
 <a href={link} target="_blank" class="block">
@@ -18,13 +17,6 @@ const { title, tags, description, link } = Astro.props;
 				<h3 class="font-archivo text-base text-text font-semibold group-hover:text-accent">
 					{title}
 				</h3>
-				<div class="flex flex-row flex-wrap gap-x-2 justify-start md:justify-end md:max-w-[55%]">
-					{tags.map((tag) => (
-						<p class="font-plexMono text-[11px] text-xtraMuted group-hover:text-accent after:content-['·'] after:ml-2 last:after:content-none">
-							{tag}
-						</p>
-					))}
-				</div>
 			</div>
 			<p class="font-atkinson text-base text-muted group-hover:text-accent mt-1">
 				{description}

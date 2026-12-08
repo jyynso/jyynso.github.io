@@ -74,6 +74,16 @@ body {
   box-sizing: border-box;
 }
 
+  .bridge {
+    display: block;
+    width: 100vw;
+    margin-left: calc(50% - 50vw);
+    color: var(--c);
+    image-rendering: pixelated;
+    pointer-events: none;
+    user-select: none;
+  }
+
 
 .marquee .marquee-text {
   animation: marquee var(--dur) ease-in-out infinite alternate;
