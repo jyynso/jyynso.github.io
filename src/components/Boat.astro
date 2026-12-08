@@ -63,8 +63,8 @@ const config = JSON.stringify({ height, pixelSize });
 	];
 
 	const FRAME_MS = 1000 / 15;
-	const DISSOLVE = 0.32;
-	const SCALE = 0.42; // css px per source px, i.e. boat size (independent of the height prop)
+	const DISSOLVE = 0.12;
+	const SRC_H = 510; // source px that map to the full canvas height; bigger = smaller boat, headroom above the masts
 	const HORIZON = 0.54;
 	const WATERLINE = 0.84;
 
@@ -90,7 +90,7 @@ const config = JSON.stringify({ height, pixelSize });
 
 		// rasterize the boat into a tone map (-1 = no boat), bobbing and rolling a little around the waterline
 		const paintBoat = () => {
-			const s = SCALE / cfg.pixelSize;
+			const s = H / SRC_H;
 			octx.setTransform(1, 0, 0, 1, 0, 0);
 			octx.clearRect(0, 0, W, H);
 			octx.translate(W / 2, wl + Math.sin(t * 0.9) * 0.8);
