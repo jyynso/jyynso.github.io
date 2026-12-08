@@ -1,414 +1,219 @@
 ---
+interface VideoClip {
+	src: string;
+	cropTop?: number;
+	cropBottom?: number;
+	brightness?: number;
+	contrast?: number;
+	playbackRate?: number;
+	scale?: number;
+}
+
 interface Props {
-  color?: string;
-  tick?: number;
+	src: string | (string | VideoClip)[];
+	color?: string;
+	height?: number;
+	pixelSize?: number;
+	cropTop?: number;
+	cropBottom?: number;
+	brightness?: number;
+	contrast?: number;
+	playbackRate?: number;
+	scale?: number; // 0..1 video width as a share of the viewport; lower = smaller subject, sides extend edge dither
 }
 
-const { color = "var(--boat-color, var(--text))", tick = 0.3 } = Astro.props;
+const {
+	src,
+	color = "var(--boat-color, var(--text))",
+	height = 160,
+	pixelSize = 2,
+	cropTop = 0.15,
+	cropBottom = 0.85,
+	brightness = 0.12,
+	contrast = 1.25,
+	playbackRate = 0.7,
+	scale = 0.5,
+} = Astro.props;
 
-const PX = 3; 
-const H = 30; 
-
-const layers = [
-  { tile: 168, base: 9, amp: 3, phase: 0, opacity: 0.35, bottom: 14, scroll: 22, swell: 6.5, z: 1,
-    bands: [[12, 2], [15, 4], [18, 5], [H, 6]] },
-  { tile: 132, base: 12, amp: 3, phase: 1.3, opacity: 0.55, bottom: 7, scroll: 14, swell: 5, z: 2,
-    bands: [[15, 2], [18, 4], [21, 6], [24, 8], [H, 10]] },
-  { tile: 108, base: 15, amp: 3, phase: 2.4, opacity: 0.85, bottom: 0, scroll: 9, swell: 4, z: 5,
-    bands: [[18, 3], [21, 5], [24, 8], [27, 11], [H, 13]] },
-];
-
-type Layer = (typeof layers)[number];
-
-const BAYER = [
-  [0, 8, 2, 10],
-  [12, 4, 14, 6],
-  [3, 11, 1, 9],
-  [15, 7, 13, 5],
-];
-function ditherCells(level: number) {
-  const cells: [number, number][] = [];
-  BAYER.forEach((row, r) => row.forEach((v, c) => v < level && cells.push([c * PX, r * PX])));
-  return cells;
-}
-
-function crestPath(l: Layer) {
-  const n = l.tile / PX;
-  const ys = Array.from({ length: n }, (_, i) => {
-    const t = (i / n) * Math.PI * 2;
-    const v = Math.sin(t + l.phase) + 0.45 * Math.sin(2 * t + l.phase * 2);
-    return Math.round((l.base - l.amp * v) / PX) * PX;
-  });
-  let d = `M0 ${ys[0]}`;
-  for (let i = 0; i < n; i++) {
-    d += ` H${(i + 1) * PX}`;
-    if (i < n - 1) d += ` V${ys[i + 1]}`;
-  }
-  return d + ` V${H} H0 Z`;
-}
-
-const SCENE_H = 74;
-const SKY_ROWS = 19; 
-const meAndWho = [
-  "............#.....",
-  ".....#.....##.....",
-  ".....##....##.....",
-  "##...##....##...##",
-  "##################",
-  ".################.",
-  "...############...",
-  ".....########.....",
-];
-const BOAT_HULL_ROW = 3; 
-const BOAT_W = meAndWho[0].length * PX; 
-const BOAT_H = meAndWho.length * PX; 
-const BOAT_BOTTOM = 20; 
-const BOAT_TOP_ROW = (SCENE_H - BOAT_BOTTOM - BOAT_H) / PX; 
-
-function skyLevel(row: number) {
-  const hullRow = BOAT_TOP_ROW + BOAT_HULL_ROW;
-  if (row < hullRow) return 14;
-  return Math.max(1, Math.min(16, Math.round(9 + (row - hullRow) * 1.6)));
-}
-
-const boatClip = (() => {
-  let d = "";
-  meAndWho.forEach((line, r) => {
-    for (const m of line.matchAll(/#+/g)) {
-      const w = m[0].length * PX;
-      d += `M${(m.index ?? 0) * PX} ${r * PX}h${w}v${PX}h-${w}z`;
-    }
-  });
-  return `path('${d}')`;
-})();
-
-let skyPath = "";
-for (let r = 0; r < SKY_ROWS; r++) {
-  for (let c = 0; c < 4; c++) {
-    if (BAYER[r % 4][c] < skyLevel(r)) skyPath += `M${c * PX} ${r * PX}h2v2h-2z`;
-  }
-}
-const skySvg = `<svg xmlns="http://www.w3.org/2000/svg" width="${PX * 4}" height="${SKY_ROWS * PX}" shape-rendering="crispEdges"><path d="${skyPath}"/></svg>`;
-const skyUrl = `url('data:image/svg+xml,${encodeURIComponent(skySvg)}')`;
-
-function spritePath(rows: string[], ch: string, px = PX) {
-  let d = "";
-  rows.forEach((line, r) => {
-    for (const m of line.matchAll(new RegExp(`\\${ch}+`, "g"))) {
-      const w = m[0].length * px;
-      d += `M${(m.index ?? 0) * px} ${r * px}h${w}v${px}h-${w}z`;
-    }
-  });
-  return d;
-}
-
-const clouds = [
-  { rows: [
-      ".....####.......",
-      "..##########.##.",
-      "################",
-      "::::::::::::::::",
-    ], top: 3, tick: 0.7, opacity: 0.4, phase: 0.15 },
-  { rows: [
-      "...###.....",
-      ".#########.",
-      ":::::::::::",
-    ], top: 0, tick: 1.1, opacity: 0.25, phase: 0.55 },
-  { rows: [
-      "......####..........",
-      "..##############.###",
-      "::::::::::::::::::::",
-    ], top: 9, tick: 0.9, opacity: 0.3, phase: 0.85 },
-];
-
-const birdFrames = [
-  ["#...#", ".#.#.", "..#.."],
-  ["..#..", ".#.#.", "#...#"],
-];
-const BIRD_PX = 2;
-const BIRD_W = birdFrames[0][0].length * BIRD_PX;
-const BIRD_H = birdFrames[0].length * BIRD_PX;
-const birds = [
-  { top: 7, tick: 0.22, phase: 0.35, flap: 0.9 },
-  { top: 14, tick: 0.22, phase: 0.4, flap: 1.1 },
-  { top: 10, tick: 0.18, phase: 0.92, flap: 0.8 },
-];
+const config = JSON.stringify({ src, height, pixelSize, cropTop, cropBottom, brightness, contrast, playbackRate, scale });
 ---
 
-<div class="sea mt-26" aria-hidden="true" style={`--c: ${color}; --scene-h: ${SCENE_H}px; --sky: ${skyUrl}; --sky-h: ${SKY_ROWS * PX}px; --boat-bottom: ${BOAT_BOTTOM}px; --boat-w: ${BOAT_W}px; --boat-h: ${BOAT_H}px; --boat-clip: ${boatClip};`}>
-  <div class="air">
-    {clouds.map((c, i) => {
-      const w = c.rows[0].length * PX;
-      const h = c.rows.length * PX;
-      return (
-        <div
-          class="air-drift"
-          data-tick={c.tick}
-          style={`--w:${w}px; --phase:${c.phase}; --rest:${Math.round(c.phase * 100)}vw; top:${c.top}px; opacity:${c.opacity};`}
-        >
-          <svg class="sprite" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges" width={w} height={h}>
-            <defs>
-              <pattern id={`ca-${i}`} width={PX * 4} height={PX * 4} patternUnits="userSpaceOnUse">
-                {ditherCells(12).map(([x, y]) => <rect x={x} y={y} width="2" height="2" />)}
-              </pattern>
-              <pattern id={`cb-${i}`} width={PX * 4} height={PX * 4} patternUnits="userSpaceOnUse">
-                {ditherCells(6).map(([x, y]) => <rect x={x} y={y} width="2" height="2" />)}
-              </pattern>
-            </defs>
-            <path d={spritePath(c.rows, "#")} fill={`url(#ca-${i})`} />
-            <path d={spritePath(c.rows, ":")} fill={`url(#cb-${i})`} />
-          </svg>
-        </div>
-      );
-    })}
-
-    {birds.map((b) => (
-      <div
-        class="air-drift"
-        data-tick={b.tick}
-        style={`--w:${BIRD_W}px; --h:${BIRD_H}px; --phase:${b.phase}; --rest:${Math.round(b.phase * 100)}vw; --flap:${b.flap}s; top:${b.top}px; opacity:0.7;`}
-      >
-        <div class="flap">
-          {birdFrames.map((rows, f) => (
-            <svg class={f === 0 ? "f fa" : "f fb"} xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges" width={BIRD_W} height={BIRD_H}>
-              <path d={spritePath(rows, "#", BIRD_PX)} />
-            </svg>
-          ))}
-        </div>
-      </div>
-    ))}
-  </div>
-
-  <div class="boat-drift" data-tick={tick}>
-    <div class="boat-bob">
-      <div class="boat" role="img" aria-label="A dithered rowboat"></div>
-    </div>
-  </div>
-
-  {layers.map((l, i) => {
-    let prev = 0;
-    return (
-      <svg
-        class="layer"
-        xmlns="http://www.w3.org/2000/svg"
-        shape-rendering="crispEdges"
-        style={`bottom:${l.bottom}px; z-index:${l.z}; opacity:${l.opacity}; --tile:${l.tile}px; --scroll:${l.scroll}s; --swell:${l.swell}s;`}
-      >
-        <defs>
-          {l.bands.map(([, level]) => (
-            <pattern id={`d${level}-${i}`} width={PX * 4} height={PX * 4} patternUnits="userSpaceOnUse">
-              {ditherCells(level).map(([x, y]) => <rect x={x} y={y} width="2" height="2" />)}
-            </pattern>
-          ))}
-          <clipPath id={`clip-${i}`}>
-            <path d={crestPath(l)} />
-          </clipPath>
-          <pattern id={`tile-${i}`} width={l.tile} height={H} patternUnits="userSpaceOnUse">
-            <g clip-path={`url(#clip-${i})`}>
-              {l.bands.map(([end, level]) => {
-                const y = prev;
-                prev = end;
-                return <rect y={y} width={l.tile} height={end - y} fill={`url(#d${level}-${i})`} />;
-              })}
-            </g>
-          </pattern>
-        </defs>
-        <rect
-          class="scroll"
-          width="6000"
-          height={H}
-          fill={`url(#tile-${i})`}
-          style={`animation-timing-function: steps(${l.tile / PX});`}
-        />
-      </svg>
-    );
-  })}
-</div>
+<canvas
+	class="sea"
+	role="img"
+	aria-label="Dithered seascape footer"
+	style={`--c: ${color}; height: ${height}px`}
+	data-config={config}
+></canvas>
 
 <style>
-  .sea {
-    --boat-top: calc(var(--scene-h) - var(--boat-bottom) - var(--boat-h));
-
-    position: relative;
-    width: 100vw;
-    margin-left: calc(50% - 50vw);
-    height: var(--scene-h);
-    overflow: hidden;
-    pointer-events: none;
-    user-select: none;
-  }
-
-  .air {
-    position: absolute;
-    inset: 0;
-    z-index: 0;
-    fill: var(--c);
-  }
-
-  .air-drift {
-    position: absolute;
-    left: 0;
-    animation: air var(--dur, 300s) steps(var(--steps, 500), end) infinite;
-    animation-delay: calc(var(--dur, 300s) * var(--phase, 0) * -1);
-  }
-
-  .sprite {
-    display: block;
-  }
-
-  .flap {
-    position: relative;
-    width: var(--w);
-    height: var(--h);
-  }
-
-  .f {
-    position: absolute;
-    inset: 0;
-    display: block;
-  }
-
-  .fa {
-    animation: flap-a var(--flap, 0.9s) steps(1, end) infinite;
-  }
-
-  .fb {
-    opacity: 0;
-    animation: flap-b var(--flap, 0.9s) steps(1, end) infinite;
-  }
-
-  @keyframes air {
-    from { transform: translateX(calc(var(--w) * -1)); }
-    to   { transform: translateX(var(--end, calc(100vw + var(--w)))); }
-  }
-
-  @keyframes flap-a {
-    0%   { opacity: 1; }
-    50%  { opacity: 0; }
-  }
-
-  @keyframes flap-b {
-    0%   { opacity: 0; }
-    50%  { opacity: 1; }
-  }
-
-  .layer {
-    position: absolute;
-    left: 0;
-    width: 100%;
-    height: 30px;
-    fill: var(--c);
-    overflow: hidden;
-    animation: swell var(--swell) steps(1, end) infinite;
-  }
-
-  .scroll {
-    will-change: transform;
-    animation: scroll var(--scroll) linear infinite;
-  }
-
-  @keyframes scroll {
-    to { transform: translateX(calc(var(--tile) * -1)); }
-  }
-
-  @keyframes swell {
-    0%   { transform: translateY(0); }
-    50%  { transform: translateY(3px); }
-  }
-
-  .boat-drift {
-    position: absolute;
-    z-index: 3;
-    bottom: var(--boat-bottom);
-    left: 0;
-    width: var(--boat-w);
-    animation: drift var(--dur, 168s) steps(var(--steps, 560), end) infinite;
-  }
-
-  .boat-bob {
-    width: var(--boat-w);
-    height: var(--boat-h);
-    animation: bob 3.6s steps(1, end) infinite;
-  }
-
-  .boat {
-    width: var(--boat-w);
-    height: var(--boat-h);
-    background: var(--c);
-    -webkit-mask-image: var(--sky);
-    mask-image: var(--sky);
-    -webkit-mask-size: 12px var(--sky-h);
-    mask-size: 12px var(--sky-h);
-    -webkit-mask-repeat: repeat-x;
-    mask-repeat: repeat-x;
-    mask-position: var(--boat-w) calc(var(--boat-top) * -1);
-    clip-path: var(--boat-clip);
-    animation: unwind var(--dur, 168s) steps(var(--steps, 560), end) infinite;
-  }
-
-  @keyframes drift {
-    from { transform: translateX(calc(var(--boat-w) * -1)); }
-    to   { transform: translateX(var(--end, calc(100vw + var(--boat-w)))); }
-  }
-  @keyframes bob {
-    0%   { transform: translateY(0); }
-    50%  { transform: translateY(3px); }
-  }
-
-  @keyframes unwind {
-    from { mask-position: var(--boat-w) calc(var(--boat-top) * -1); }
-    to   { mask-position: calc(var(--end, calc(100vw + var(--boat-w))) * -1) calc(var(--boat-top) * -1); }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .layer,
-    .scroll,
-    .boat-drift,
-    .boat-bob,
-    .boat,
-    .air-drift,
-    .fa,
-    .fb {
-      animation: none;
-    }
-    .air-drift {
-      transform: translateX(var(--rest));
-    }
-    .fa {
-      opacity: 1;
-    }
-    .fb {
-      display: none;
-    }
-    .boat-drift {
-      transform: translateX(calc(50vw - var(--boat-w) / 2));
-    }
-    .boat {
-      mask-position: calc(var(--boat-w) / 2 - 50vw) calc(var(--boat-top) * -1);
-    }
-  }
+	.sea {
+		display: block;
+		width: 100vw;
+		margin-left: calc(50% - 50vw);
+		bottom: 0;
+		color: var(--c);
+		image-rendering: pixelated;
+		pointer-events: none;
+		user-select: none;
+	}
 </style>
 
 <script>
-  //hop 3 steps
-  const STEP_PX = 3;
+	// 8x8 Bayer matrix, normalized to (0,1)
+	const BAYER = (() => {
+		const m = [[0, 2], [3, 1]];
+		let n = 2;
+		let cur = m;
+		while (n < 8) {
+			const next: number[][] = [];
+			for (let y = 0; y < n * 2; y++) {
+				next.push([]);
+				for (let x = 0; x < n * 2; x++) {
+					const base = cur[y % n][x % n] * 4;
+					const q = [[0, 2], [3, 1]][Math.floor(y / n)][Math.floor(x / n)];
+					next[y][x] = base + q;
+				}
+			}
+			cur = next;
+			n *= 2;
+		}
+		return cur.map((r) => r.map((v) => (v + 0.5) / 64));
+	})();
 
-  function syncBoats() {
-    document.querySelectorAll<HTMLElement>(".boat-drift, .air-drift").forEach((el) => {
-      const cs = getComputedStyle(el);
-      const w = parseFloat(cs.getPropertyValue("--w")) || parseFloat(cs.getPropertyValue("--boat-w")) || 42;
-      const steps = Math.ceil((window.innerWidth + w * 2) / STEP_PX);
-      const tick = parseFloat(el.dataset.tick ?? "0.3");
-      el.style.setProperty("--end", `${steps * STEP_PX - w}px`);
-      el.style.setProperty("--dur", `${(steps * tick).toFixed(2)}s`);
-      el.style.setProperty("--steps", String(steps));
-    });
-  }
+	const FRAME_MS = 1000 / 15;
+	const DISSOLVE = 0.32;
 
-  let timer: number | undefined;
-  syncBoats();
-  window.addEventListener("resize", () => {
-    clearTimeout(timer);
-    timer = window.setTimeout(syncBoats, 200);
-  });
+	function init(canvas: HTMLCanvasElement) {
+		const cfg = JSON.parse(canvas.dataset.config!);
+		const pick = Array.isArray(cfg.src)
+			? cfg.src[Math.floor(Math.random() * cfg.src.length)]
+			: cfg.src;
+		const clip = typeof pick === "string" ? { src: pick } : pick;
+		const o = { ...cfg, ...clip } as typeof cfg & { src: string };
+
+		const ctx = canvas.getContext("2d");
+		const off = document.createElement("canvas");
+		const octx = off.getContext("2d", { willReadFrequently: true });
+		if (!ctx || !octx) return;
+
+		const video = document.createElement("video");
+		video.muted = true;
+		video.loop = true;
+		video.playsInline = true;
+		video.autoplay = true;
+		video.preload = "auto";
+		video.crossOrigin = "anonymous";
+		video.src = o.src;
+		video.playbackRate = o.playbackRate;
+
+		const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+		let W = 0, H = 0, ink = 0xff000000, last = 0, raf = 0, failed = false;
+		let img: ImageData, buf: Uint32Array;
+
+		const readInk = () => {
+			const m = getComputedStyle(canvas).color.match(/[\d.]+/g);
+			if (!m) return;
+			const [r, g, b] = m.map(Number);
+			ink = (255 << 24) | (b << 16) | (g << 8) | r; // ABGR
+		};
+
+		const resize = () => {
+			W = Math.ceil(innerWidth / o.pixelSize);
+			H = Math.ceil(o.height / o.pixelSize);
+			canvas.width = off.width = W;
+			canvas.height = off.height = H;
+			img = ctx.createImageData(W, H);
+			buf = new Uint32Array(img.data.buffer);
+			if (reduced) draw();
+		};
+
+		const draw = () => {
+			if (failed || !video.videoWidth || !W) return;
+			const vw = video.videoWidth;
+			const vh = video.videoHeight;
+			const sy = vh * o.cropTop;
+			const sh = vh * (o.cropBottom - o.cropTop);
+			// cover-fit: crop source horizontally to match target aspect
+			const tw = Math.min(W, Math.max(Math.round(W * o.scale), H * 2));
+			const ox = (W - tw) >> 1;
+			const targetAspect = tw / H;
+			let sw = vw, sx = 0, ssh = sh, ssy = sy;
+			if (vw / sh > targetAspect) {
+				sw = sh * targetAspect;
+				sx = (vw - sw) / 2;
+			} else {
+				ssh = vw / targetAspect;
+				ssy = sy + (sh - ssh) / 2; // center within the crop band
+			}
+			octx.drawImage(video, sx, ssy, sw, ssh, ox, 0, tw, H);
+			const d = octx.getImageData(0, 0, W, H).data;
+
+			const lum = (i: number) =>
+				((0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) / 255 - 0.5) * o.contrast + 0.5 + o.brightness;
+
+			for (let y = 0; y < H; y++) {
+				const t = y / H;
+				const fadeY = t < DISSOLVE ? t / DISSOLVE : 1;
+				const row = BAYER[y & 7];
+				// the sides fade into this row's average tone, so the dither keeps its density instead of going blank
+				let mean = 0;
+				for (let x = ox; x < ox + tw; x++) mean += lum((y * W + x) * 4);
+				mean /= tw;
+				for (let x = 0; x < W; x++) {
+					const fadeX = Math.max(0, Math.min((x - ox) / (tw * DISSOLVE), (ox + tw - 1 - x) / (tw * DISSOLVE), 1));
+					let l = mean + (lum((y * W + x) * 4) - mean) * fadeX;
+					l += (1 - l) * (1 - fadeY);
+					buf[y * W + x] = l < row[x & 7] ? ink : 0;
+				}
+			}
+			ctx.putImageData(img, 0, 0);
+		};
+
+		const loop = (t: number) => {
+			raf = requestAnimationFrame(loop);
+			if (t - last < FRAME_MS) return;
+			last = t;
+			draw();
+		};
+
+		const start = () => {
+			if (reduced || failed || raf) return;
+			video.play().catch(() => {});
+			raf = requestAnimationFrame(loop);
+		};
+		const stop = () => {
+			video.pause();
+			cancelAnimationFrame(raf);
+			raf = 0;
+		};
+
+		readInk();
+		resize();
+		addEventListener("resize", resize);
+
+		const mo = new MutationObserver(() => {
+			readInk();
+			if (reduced) draw();
+		});
+		for (const el of [document.documentElement, document.body])
+			mo.observe(el, { attributes: true, attributeFilter: ["class", "data-theme", "style"] });
+
+		video.addEventListener("error", () => { failed = true; stop(); });
+
+		if (reduced) {
+			video.pause();
+			video.addEventListener("loadeddata", () => {
+				video.currentTime = Math.min(0.5, video.duration || 0);
+			});
+			video.addEventListener("seeked", draw);
+		} else {
+			new IntersectionObserver(([e]) => {
+				if (!canvas.isConnected) { stop(); mo.disconnect(); removeEventListener("resize", resize); return; }
+				e.isIntersecting ? start() : stop();
+			}).observe(canvas);
+		}
+	}
+
+	document.querySelectorAll<HTMLCanvasElement>("canvas.sea").forEach(init);
 </script>
