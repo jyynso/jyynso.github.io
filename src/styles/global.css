@@ -44,7 +44,7 @@ html::-webkit-scrollbar {
   --text: #282828;
   --svgHover: #1b1b1b;
   --muted: #504945;
-  --extraMuted: #7a7775;
+  --extraMuted: #6e6a67;
   --accent: #f08b89;
   --button-bg: rgba(255, 255, 255, 0.75);
   --button-border: rgba(0, 0, 0, 0.08);
@@ -67,6 +67,8 @@ body {
   min-height: 100vh;
   background-color: var(--bg);
   color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   transition: background-color 0.25s ease, color 0.25s ease;
 }
 
@@ -95,4 +97,8 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .marquee .marquee-text { animation: none; }
   .marquee-box { text-overflow: ellipsis; }
+  .animate-fadeIn {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+  }
 }
