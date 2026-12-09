@@ -1,0 +1,134 @@
+---
+import { icons, type IconKey } from "../data/stack-icons";
+
+interface Props {
+	keys: IconKey[];
+}
+
+const { keys } = Astro.props;
+const id = `stack-${Math.random().toString(36).slice(2, 8)}`;
+---
+
+<div class="stack" data-stack>
+	<button
+		type="button"
+		aria-expanded="false"
+		aria-controls={id}
+		data-stack-toggle
+		class="stack-toggle inline-flex items-center gap-1 rounded-full border border-button-border px-2.5 py-0.5 font-plexMono text-[11px] leading-snug text-xtraMuted hover:text-text hover:border-xtraMuted/40 transition-colors duration-200 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent/70 focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
+	>
+		Stack
+		<svg class="stack-plus" width="9" height="9" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+			<path d="M5 1v8M1 5h8"></path>
+		</svg>
+	</button>
+	<div id={id} class="stack-drawer">
+		<div class="stack-inner">
+			<ul class="flex flex-wrap gap-1.5 pt-2.5 pb-1">
+				{keys.map((key) => {
+					const { name, path, color, viewBox = "0 0 256 256" } = icons[key];
+					return (
+						<li
+							data-badge
+							style={`--brand:${color}`}
+							class="stack-badge inline-flex items-center gap-1.5 rounded-full border border-button-border px-2 py-0.5 font-plexMono text-[11px] leading-snug text-muted"
+						>
+							<svg
+								xmlns="http://www.w3.org/2000/svg"
+								width="13"
+								height="13"
+								viewBox={viewBox}
+								aria-hidden="true"
+								class="fill-muted"
+								set:html={path}
+							/>
+							{name}
+						</li>
+					);
+				})}
+			</ul>
+		</div>
+	</div>
+</div>
+
+<style>
+	.stack-toggle {
+		transition: color 200ms, border-color 200ms, transform 120ms ease-out;
+	}
+	.stack-toggle:active {
+		transform: scale(0.97);
+	}
+	.stack-plus {
+		transition: transform 320ms cubic-bezier(0.34, 1.56, 0.64, 1);
+	}
+	.stack[data-open] .stack-plus {
+		transform: rotate(45deg);
+	}
+
+	/* 0fr -> 1fr: height animates without measuring, so nothing jumps */
+	.stack-drawer {
+		display: grid;
+		grid-template-rows: 0fr;
+		transition: grid-template-rows 360ms cubic-bezier(0.22, 1, 0.36, 1);
+	}
+	.stack[data-open] .stack-drawer {
+		grid-template-rows: 1fr;
+	}
+	.stack-inner {
+		min-height: 0;
+		overflow: hidden;
+		visibility: hidden; /* keeps closed content out of the a11y tree */
+		transition: visibility 0s linear 360ms;
+	}
+	.stack[data-open] .stack-inner {
+		visibility: visible;
+		transition-delay: 0s;
+	}
+
+	.stack-badge svg {
+		transition: fill 160ms ease;
+	}
+	.stack-badge:hover svg,
+	.stack-badge:focus-visible svg {
+		fill: var(--brand);
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.stack-toggle,
+		.stack-plus,
+		.stack-drawer,
+		.stack-inner,
+		.stack-badge svg {
+			transition: none;
+		}
+	}
+</style>
+
+<script>
+	const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+	document.querySelectorAll<HTMLElement>("[data-stack]").forEach((root) => {
+		const btn = root.querySelector<HTMLButtonElement>("[data-stack-toggle]")!;
+		const badges = [...root.querySelectorAll<HTMLElement>("[data-badge]")];
+
+		btn.addEventListener("click", () => {
+			const open = btn.getAttribute("aria-expanded") !== "true";
+			btn.setAttribute("aria-expanded", String(open));
+			root.toggleAttribute("data-open", open);
+
+			// rapid clicks never leave a badge stuck mid-transition
+			badges.forEach((b) => b.getAnimations().forEach((a) => a.cancel()));
+			if (!open || reduce.matches) return;
+
+			badges.forEach((b, i) =>
+				b.animate(
+					[
+						{ opacity: 0, transform: "translateY(6px) scale(0.94)" },
+						{ opacity: 1, transform: "translateY(0) scale(1)" },
+					],
+					{ duration: 220, delay: i * 20, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "backwards" },
+				),
+			);
+		});
+	});
+</script>

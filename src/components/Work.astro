@@ -1,5 +1,7 @@
 ---
 import Seperator from "./Seperator.astro";
+import StackDrawer from "./StackDrawer.astro";
+import type { IconKey } from "../data/stack-icons";
 
 interface Comp {
 	name: string;
@@ -8,6 +10,7 @@ interface Comp {
 	endDate: string;
 	location: string;
 	url?: string;
+	stack: IconKey[];
 }
 
 const pssic: Comp = {
@@ -16,6 +19,7 @@ const pssic: Comp = {
 	startDate: "Sep 2026",
 	endDate: "Nov 2026",
 	location: "QC, PH",
+	stack: ["cs", "dotnet", "sql", "git"],
 };
 
 const companyList: Comp[] = [pssic];
@@ -23,37 +27,40 @@ const companyList: Comp[] = [pssic];
 
 <section class="w-full max-w-sm md:max-w-none md:w-xl px-6 md:px-0 opacity-0 animate-fadeIn [animation-delay:0.7s]">
 	<h2 class="font-archivo text-base font-semibold tracking-tight text-text">Experience</h2>
-	<Seperator class="mt-2 mb-2.5 md:mb-3" />
-	<div class="flex flex-col gap-1">
-		{companyList.map(({ name, role, startDate, endDate, location, url }) => {
+	<Seperator />
+	<div class="flex flex-col gap-item">
+		{companyList.map(({ name, role, startDate, endDate, location, url, stack }) => {
 			const Tag = url ? "a" : "article";
 			return (
-				<Tag
-					{...(url ? { href: url, target: "_blank", rel: "noopener noreferrer" } : {})}
-					class:list={[
-						"group flex flex-row items-start justify-between gap-4 px-2.5 py-2 -mx-2.5 rounded-md transition-colors duration-200",
-						url && "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent",
-					]}
-				>
-					<div class="flex flex-col gap-0.5 min-w-0">
-						<h3 class="font-archivo text-base font-semibold leading-snug text-text group-hover:text-accent transition-colors duration-200">
-							{role}
-						</h3>
-						<span class="font-atkinson text-sm leading-snug text-muted group-hover:text-text transition-colors duration-200">
-							@ {name}
-						</span>
-					</div>
-					<div class="flex flex-col items-end text-right gap-0.5 pt-0.5 shrink-0 font-plexMono tabular-nums">
-						<div class="flex flex-row items-center gap-1 text-xs leading-snug text-xtraMuted group-hover:text-muted transition-colors duration-200">
-							<span>{startDate}</span>
-							<span aria-hidden="true">&ndash;</span>
-							<span>{endDate}</span>
+				<div>
+					<Tag
+						{...(url ? { href: url, target: "_blank", rel: "noopener noreferrer" } : {})}
+						class:list={[
+							"group flex flex-row items-start justify-between gap-4 px-2.5 py-2 -mx-2.5 rounded-md transition-colors duration-200",
+							url && "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent",
+						]}
+					>
+						<div class="flex flex-col gap-0.5 min-w-0">
+							<h3 class="font-archivo text-base font-semibold leading-snug text-text group-hover:text-accent transition-colors duration-200">
+								{role}
+							</h3>
+							<span class="font-atkinson text-sm leading-snug text-muted group-hover:text-text transition-colors duration-200">
+								@ {name}
+							</span>
 						</div>
-						<span class="text-[11px] leading-snug text-xtraMuted/75 group-hover:text-xtraMuted transition-colors duration-200">
-							{location}
-						</span>
-					</div>
-				</Tag>
+						<div class="flex flex-col items-end text-right gap-0.5 pt-0.5 shrink-0 font-plexMono tabular-nums">
+							<div class="flex flex-row items-center gap-1 text-xs leading-snug text-xtraMuted group-hover:text-muted transition-colors duration-200">
+								<span>{startDate}</span>
+								<span aria-hidden="true">&ndash;</span>
+								<span>{endDate}</span>
+							</div>
+							<span class="text-[11px] leading-snug text-xtraMuted/75 group-hover:text-xtraMuted transition-colors duration-200">
+								{location}
+							</span>
+						</div>
+					</Tag>
+					<StackDrawer keys={stack} />
+				</div>
 			);
 		})}
 	</div>
