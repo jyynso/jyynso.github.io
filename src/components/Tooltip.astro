@@ -13,11 +13,12 @@ const { text } = Astro.props;
 		class:list={[
 			"absolute top-0 left-0 z-50 whitespace-nowrap px-2.5 py-1",
 			"font-plexMono text-[10px] font-semibold tracking-widest text-text/90",
-			"pointer-events-none opacity-0 blur-[2px]",
+			"pointer-events-none opacity-0 blur-[2px] translate-y-1",
 			"[text-shadow:0_1px_2px_rgba(0,0,0,0.12)]",
-			"transition-[opacity,filter] duration-300 ease-out",
-			"group-hover:opacity-100 group-hover:blur-none",
-			"group-focus-within:opacity-100 group-focus-within:blur-none",
+			// exit is quicker than enter; `translate` is separate from the inline `transform` that tracks the cursor
+			"transition-[opacity,filter,translate] duration-[120ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
+			"group-hover:opacity-100 group-hover:blur-none group-hover:translate-y-0 group-hover:duration-[180ms]",
+			"group-focus-within:opacity-100 group-focus-within:blur-none group-focus-within:translate-y-0 group-focus-within:duration-[180ms]",
 		]}
 	>
 		{text}
@@ -25,19 +26,25 @@ const { text } = Astro.props;
 </div>
 
 <script>
+	const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+	const ABOVE = -34; // sits above the cursor, clear of the icon
+
 	const forceHide = (tooltip: HTMLElement) => {
 		tooltip.style.setProperty("opacity", "0", "important");
 		tooltip.style.setProperty("filter", "blur(2px)", "important");
+		tooltip.style.setProperty("translate", `0 ${reduce.matches ? 0 : 4}px`, "important");
 	};
 
 	const forceShow = (tooltip: HTMLElement) => {
 		tooltip.style.setProperty("opacity", "1", "important");
 		tooltip.style.setProperty("filter", "blur(0px)", "important");
+		tooltip.style.setProperty("translate", "0 0", "important");
 	};
 
 	const clearForce = (tooltip: HTMLElement) => {
 		tooltip.style.removeProperty("opacity");
 		tooltip.style.removeProperty("filter");
+		tooltip.style.removeProperty("translate");
 	};
 	const targets = new Map<HTMLElement, { x: number; y: number }>();
 	const current = new Map<HTMLElement, { x: number; y: number }>();
@@ -95,7 +102,7 @@ const { text } = Astro.props;
 				const bounds = trigger.getBoundingClientRect();
 				const pos = {
 					x: event.clientX - bounds.left,
-					y: event.clientY - bounds.top + 12,
+					y: event.clientY - bounds.top + ABOVE,
 				};
 				targets.set(tooltip, pos);
 				current.set(tooltip, { ...pos });
@@ -108,7 +115,7 @@ const { text } = Astro.props;
 				const bounds = trigger.getBoundingClientRect();
 				targets.set(tooltip, {
 					x: event.clientX - bounds.left,
-					y: event.clientY - bounds.top + 12,
+					y: event.clientY - bounds.top + ABOVE,
 				});
 				startLoop();
 			});
@@ -137,7 +144,7 @@ const { text } = Astro.props;
 				const bounds = trigger.getBoundingClientRect();
 				const pos = {
 					x: (event as MouseEvent).clientX - bounds.left,
-					y: (event as MouseEvent).clientY - bounds.top + 12,
+					y: (event as MouseEvent).clientY - bounds.top + ABOVE,
 				};
 				targets.set(tooltip, pos);
 				current.set(tooltip, { ...pos });
