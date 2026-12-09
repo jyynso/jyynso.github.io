@@ -50,16 +50,6 @@ html::-webkit-scrollbar {
   --button-border: rgba(0, 0, 0, 0.08);
 }
 
-:root[data-theme="dark"] {
-  --bg: #1b1b1b;
-  --text: #f7f0df;
-  --svgHover: #f0e4e4;
-  --muted: #d8d0c0;
-  --extraMuted: #9b9488;
-  --accent: #ff8b80;
-  --button-bg: rgba(255, 255, 255, 0.12);
-  --button-border: rgba(255, 255, 255, 0.12);
-}
 
 body {
   margin: 0;
