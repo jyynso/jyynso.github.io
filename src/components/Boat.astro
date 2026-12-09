@@ -40,15 +40,22 @@ const { color = "var(--boat-color, var(--text))", height = 180, pixelSize = 2 } 
 	type Ripple = { x: number; y: number; amp: number; t0: number; life: number; dist: number; dir: number; hit: boolean };
 	type Bird = { x: number; y: number; vx: number; vy: number; ex: number; ph: number };
 
-	// 8x8 Bayer thresholds in (0,1). Each coordinate bit adds one base-4 digit, lowest bit most significant.
-	const BAYER = Float32Array.from({ length: 64 }, (_, i) => {
-		const x = i & 7, y = i >> 3;
+	// Ordered dither. A small matrix repeats every few cells, so each tone shows up as one clean, regular pattern
+	// (bits 2 = 4x4, 17 tones, chunky; 3 = 8x8, 65 tones, finer). TONES snaps brightness to flat steps first so
+	// neighbouring regions read as distinct patterns like hand-placed pixel art; 0 leaves gradients smooth.
+	const BAYER_BITS = 2;
+	const BAYER_MASK = (1 << BAYER_BITS) - 1;
+	const TONES = 8;
+
+	// Bayer thresholds in (0,1). Each coordinate bit adds one base-4 digit, lowest bit most significant.
+	const BAYER = Float32Array.from({ length: 1 << (2 * BAYER_BITS) }, (_, i) => {
+		const x = i & BAYER_MASK, y = i >> BAYER_BITS;
 		let v = 0;
-		for (let b = 0; b < 3; b++) {
+		for (let b = 0; b < BAYER_BITS; b++) {
 			const xb = (x >> b) & 1, yb = (y >> b) & 1;
 			v = v * 4 + (((xb ^ yb) << 1) | yb);
 		}
-		return (v + 0.5) / 64;
+		return (v + 0.5) / (1 << (2 * BAYER_BITS));
 	});
 
 	// Monet's rowboat (La Seine à Argenteuil crop): yellow-ochre hull, two figures, pink parasol.
@@ -189,7 +196,7 @@ const { color = "var(--boat-color, var(--text))", height = 180, pixelSize = 2 } 
 			// depth 0 at the horizon, 1 at the bottom: far water is pale, fine and calm; near water is dark, wide and choppy
 			const d = (y - hz) / (H - hz);
 			const rip = Math.sin(18 * Math.sqrt(d + 0.1) - t * 1.2 + Math.sin(x * 0.03 * (0.3 + d) + t * 0.4) * 2 + colWave[x]) * 0.5 + 0.5; // wave rows spread out toward the viewer
-			const sea = 0.86 - 0.3 * d + (rip - 0.5) * (0.04 + 0.2 * d) + (hash(x, y, Math.floor(t * 2)) < 0.006 + 0.02 * d ? 0.35 : 0) + disp[y * W + x]; // glints, then ripples from the cursor
+			const sea = 0.86 - 0.3 * d + (rip - 0.5) * (0.04 + 0.2 * d) + (hash(x >> 1, y >> 1, Math.floor(t * 2)) < 0.006 + 0.02 * d ? 0.35 : 0) + disp[y * W + x]; // glints, then ripples from the cursor
 			if (y < wl) return sea;
 			// reflection: mirror the boat across the waterline and wobble it sideways, fading with distance
 			const yy = 2 * wl - y;
@@ -318,9 +325,14 @@ const { color = "var(--boat-color, var(--text))", height = 180, pixelSize = 2 } 
 		const draw = () => {
 			sailX = ((W * 0.2 + t * 1.5) % (W + 16)) - 8;
 			for (let y = 0; y < H; y++) {
-				const keep = Math.min(y / (H * DISSOLVE), 1) ** 1.5; // chance an ink pixel survives, 0 at the top edge
-				for (let x = 0, i = y * W; x < W; x++, i++)
-					buf[i] = lum(x, y) < BAYER[((y & 7) << 3) | (x & 7)] && (keep >= 1 || hash(x, y, 1) < keep) ? ink : 0;
+				const fade = 1 - Math.min(y / (H * DISSOLVE), 1) ** 1.5; // 1 at the top edge, 0 once fully inked
+				const row = (y & BAYER_MASK) << BAYER_BITS;
+				for (let x = 0, i = y * W; x < W; x++, i++) {
+					let l = lum(x, y);
+					l += (1 - l) * fade; // the ink thins out toward the top by brightening, so the dissolve stays in the dither's order
+					if (TONES) l = Math.round(l * TONES) / TONES;
+					buf[i] = l < BAYER[row | (x & BAYER_MASK)] ? ink : 0;
+				}
 			}
 			// birds are drawn straight on top, flapping between two frames
 			for (const b of birds) {
