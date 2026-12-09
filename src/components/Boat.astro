@@ -6,16 +6,15 @@ interface Props {
 }
 
 const { color = "var(--boat-color, var(--text))", height = 180, pixelSize = 2 } = Astro.props;
-
-const config = JSON.stringify({ height, pixelSize });
 ---
 
 <canvas
 	class="sea"
 	role="img"
-	aria-label="Dithered seascape footer"
+	aria-label="Dithered seascape with a rowboat"
 	style={`--c: ${color}; height: ${height}px`}
-	data-config={config}
+	data-height={height}
+	data-pixel={pixelSize}
 ></canvas>
 
 <style>
@@ -23,35 +22,34 @@ const config = JSON.stringify({ height, pixelSize });
 		display: block;
 		width: 100vw;
 		margin-left: calc(50% - 50vw);
-		bottom: 0;
 		color: var(--c);
 		image-rendering: pixelated;
-		pointer-events: none;
+		pointer-events: none; /* the footer stays clickable; pointer input is read from window instead */
 		user-select: none;
 	}
 </style>
 
+<style is:global>
+	/* the canvas can't take a cursor itself (pointer-events: none), so the script flags the root while the cursor is over something clickable */
+	:root[data-sea-hover] {
+		cursor: pointer;
+	}
+</style>
+
 <script>
-	// 8x8 Bayer matrix, normalized to (0,1)
-	const BAYER = (() => {
-		const m = [[0, 2], [3, 1]];
-		let n = 2;
-		let cur = m;
-		while (n < 8) {
-			const next: number[][] = [];
-			for (let y = 0; y < n * 2; y++) {
-				next.push([]);
-				for (let x = 0; x < n * 2; x++) {
-					const base = cur[y % n][x % n] * 4;
-					const q = [[0, 2], [3, 1]][Math.floor(y / n)][Math.floor(x / n)];
-					next[y][x] = base + q;
-				}
-			}
-			cur = next;
-			n *= 2;
+	type Ripple = { x: number; y: number; amp: number; t0: number; life: number; dist: number; dir: number; hit: boolean };
+	type Bird = { x: number; y: number; vx: number; vy: number; ex: number; ph: number };
+
+	// 8x8 Bayer thresholds in (0,1). Each coordinate bit adds one base-4 digit, lowest bit most significant.
+	const BAYER = Float32Array.from({ length: 64 }, (_, i) => {
+		const x = i & 7, y = i >> 3;
+		let v = 0;
+		for (let b = 0; b < 3; b++) {
+			const xb = (x >> b) & 1, yb = (y >> b) & 1;
+			v = v * 4 + (((xb ^ yb) << 1) | yb);
 		}
-		return cur.map((r) => r.map((v) => (v + 0.5) / 64));
-	})();
+		return (v + 0.5) / 64;
+	});
 
 	// Monet's rowboat (La Seine à Argenteuil crop): yellow-ochre hull, two figures, pink parasol.
 	// [svg path, grey 0-255], painted back to front. Units are source px, origin = hull centre on the waterline.
@@ -74,23 +72,42 @@ const config = JSON.stringify({ height, pixelSize });
 	const HORIZON_SRC = 141; // horizon sits this many source px above the waterline (as in the footage)
 	const REFLECT = 16; // css px of water kept under the hull for the reflection
 
-	// ambience. birds: [x share, y share of sky, speed cells/s]; the first three fly as a flock
+	// ambience. birds: [x share, y share of sky, cruise speed cells/s]; the first three fly as a flock
 	const BIRDS = [[0.3, 0.3, 6], [0.27, 0.38, 6], [0.33, 0.24, 6], [0.7, 0.45, 4]];
 	const WINGS = [[[-3, -1], [-2, -1], [-1, 0], [0, 1], [1, 0], [2, -1], [3, -1]], [[-3, 1], [-2, 0], [-1, -1], [0, 0], [1, -1], [2, 0], [3, 1]]];
+
+	// interaction. all distances are in canvas cells
+	const SQUASH = 2.5; // perspective: a ring on the water is this much wider than tall
+	const RIPPLE_SPEED = 30; // cells/s
+	const MAX_RIPPLES = 12;
+	const FLEE_RADIUS = 24; // birds shy away from the cursor inside this
+	const STARTLE_RADIUS = 70; // a click scatters birds inside this
+	const INTERACTIVE = "a,button,input,textarea,select,summary,label,[role=button]";
+
 	const hash = (x: number, y: number, k: number) => (Math.imul((x * 73856093) ^ (y * 19349663) ^ (k * 83492791), 2654435761) >>> 0) / 4294967296;
+	const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi);
 
 	function init(canvas: HTMLCanvasElement) {
-		const cfg = JSON.parse(canvas.dataset.config!);
+		const ps = +canvas.dataset.pixel!; // css px per cell
+		const cssH = +canvas.dataset.height!;
 		const ctx = canvas.getContext("2d");
 		const off = document.createElement("canvas");
 		const octx = off.getContext("2d", { willReadFrequently: true });
 		if (!ctx || !octx) return;
 
-		const paths = BOAT.map(([d, v]) => [new Path2D(d), v] as const);
-
+		const paths = BOAT.map(([d, v]) => [new Path2D(d), `rgb(${v},${v},${v})`] as const);
 		const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+		const ac = new AbortController();
+
 		let W = 0, H = 0, wl = 0, hz = 0, s = 0, sailX = 0, islandX = 0, ink = 0xff000000, last = 0, raf = 0, t = 0;
-		let img: ImageData, buf: Uint32Array, boat: Float32Array;
+		let bx0 = 0, bx1 = 0, by0 = 0, by1 = 0; // the only part of the canvas the boat can ever touch
+		let img: ImageData, buf: Uint32Array, boat: Float32Array, disp: Float32Array, colWave: Float32Array;
+		let birds: Bird[] = [];
+		let ripples: Ripple[] = [];
+		let stirred = false; // disp holds leftovers that still need clearing
+		let ptr: [number, number] | null = null; // last mouse position, client px
+		let wake = { x: -99, y: -99, at: 0 };
+		const hull = { roll: 0, rollV: 0, bob: 0, bobV: 0 }; // spring state on top of the idle sway
 
 		const readInk = () => {
 			const m = getComputedStyle(canvas).color.match(/[\d.]+/g);
@@ -99,34 +116,44 @@ const config = JSON.stringify({ height, pixelSize });
 			ink = (255 << 24) | (b << 16) | (g << 8) | r; // ABGR
 		};
 
-		// rasterize the boat into a tone map (-1 = no boat), bobbing and rolling a little around the waterline
+		// rasterize the boat into a tone map (-1 = no boat), swaying on its own and rocking when waves reach it
 		const paintBoat = () => {
+			const w = bx1 - bx0, h = by1 - by0;
 			octx.setTransform(1, 0, 0, 1, 0, 0);
-			octx.clearRect(0, 0, W, H);
-			octx.translate(W / 2, wl + Math.sin(t * 0.9) * 0.8);
-			octx.rotate(Math.sin(t * 0.6) * 0.015);
+			octx.clearRect(bx0, by0, w, h);
+			octx.translate(W / 2, wl + Math.sin(t * 0.9) * 0.8 + hull.bob);
+			octx.rotate(Math.sin(t * 0.6) * 0.015 + hull.roll);
 			octx.scale(s, s);
-			for (const [p, v] of paths) {
-				octx.fillStyle = `rgb(${v},${v},${v})`;
+			for (const [p, c] of paths) {
+				octx.fillStyle = c;
 				octx.fill(p, "evenodd");
 			}
-			const d = octx.getImageData(0, 0, W, H).data;
-			for (let i = 0; i < boat.length; i++) boat[i] = d[i * 4 + 3] > 127 ? d[i * 4] / 255 : -1;
+			const d = octx.getImageData(bx0, by0, w, h).data;
+			for (let y = 0, i = 0; y < h; y++)
+				for (let x = 0, o = (by0 + y) * W + bx0; x < w; x++, i += 4) boat[o + x] = d[i + 3] > 127 ? d[i] / 255 : -1;
 		};
 
 		const resize = () => {
-			W = Math.ceil(innerWidth / cfg.pixelSize);
-			H = Math.ceil(cfg.height / cfg.pixelSize);
-			s = SCALE / cfg.pixelSize;
-			wl = H - Math.round(REFLECT / cfg.pixelSize);
+			W = Math.ceil(canvas.clientWidth / ps);
+			H = Math.ceil(cssH / ps);
+			if (!W) return;
+			s = SCALE / ps;
+			wl = H - Math.round(REFLECT / ps);
 			hz = wl - HORIZON_SRC * s;
 			islandX = W / 2 + Math.min(105, W * 0.3);
 			canvas.width = off.width = W;
 			canvas.height = off.height = H;
 			img = ctx.createImageData(W, H);
 			buf = new Uint32Array(img.data.buffer);
-
-			boat = new Float32Array(W * H);
+			boat = new Float32Array(W * H).fill(-1);
+			disp = new Float32Array(W * H);
+			colWave = Float32Array.from({ length: W }, (_, x) => Math.sin(x * 0.011) * 3);
+			bx0 = Math.max(0, Math.floor(W / 2 - 180 * s) - 8);
+			bx1 = Math.min(W, Math.ceil(W / 2 + 180 * s) + 8);
+			by0 = Math.max(0, Math.floor(wl - 150 * s) - 10);
+			by1 = Math.min(H, Math.ceil(wl + 10 * s) + 10);
+			birds = BIRDS.map(([x, y, v], i) => ({ x: x * W, y: y * hz, vx: v, vy: 0, ex: 0, ph: i }));
+			ripples = [];
 			paintBoat();
 			if (reduced) draw();
 		};
@@ -144,12 +171,13 @@ const config = JSON.stringify({ height, pixelSize });
 			if (band <= 0) return 0;
 			const px = x * 0.014 + t * 0.02, py = y * 0.075;
 			const n = noise(px, py) * 0.65 + noise(px * 2.3 + 5, py * 2.3) * 0.35;
-			return Math.min(Math.max((n * band - 0.3) * 3.5, 0), 1);
+			return clamp((n * band - 0.3) * 3.5, 0, 1);
 		};
 
 		// brightness 0..1 (1 = paper, 0 = full ink)
 		const lum = (x: number, y: number) => {
-			if (boat[y * W + x] >= 0) return boat[y * W + x];
+			const b = boat[y * W + x];
+			if (b >= 0) return b;
 			if (y < hz) {
 				const up = hz - y;
 				const ii = Math.abs(x - islandX) / 28;
@@ -160,45 +188,162 @@ const config = JSON.stringify({ height, pixelSize });
 			}
 			// depth 0 at the horizon, 1 at the bottom: far water is pale, fine and calm; near water is dark, wide and choppy
 			const d = (y - hz) / (H - hz);
-			const ph = 18 * Math.sqrt(d + 0.1); // wave rows spread out toward the viewer
-			const rip = Math.sin(ph - t * 1.2 + Math.sin(x * 0.03 * (0.3 + d) + t * 0.4) * 2 + Math.sin(x * 0.011) * 3) * 0.5 + 0.5;
-			const sea = 0.86 - 0.3 * d + (rip - 0.5) * (0.04 + 0.2 * d) + (hash(x, y, Math.floor(t * 2)) < 0.006 + 0.02 * d ? 0.35 : 0); // glints
+			const rip = Math.sin(18 * Math.sqrt(d + 0.1) - t * 1.2 + Math.sin(x * 0.03 * (0.3 + d) + t * 0.4) * 2 + colWave[x]) * 0.5 + 0.5; // wave rows spread out toward the viewer
+			const sea = 0.86 - 0.3 * d + (rip - 0.5) * (0.04 + 0.2 * d) + (hash(x, y, Math.floor(t * 2)) < 0.006 + 0.02 * d ? 0.35 : 0) + disp[y * W + x]; // glints, then ripples from the cursor
 			if (y < wl) return sea;
 			// reflection: mirror the boat across the waterline and wobble it sideways, fading with distance
 			const yy = 2 * wl - y;
 			const xx = Math.round(x + Math.sin(y * 0.9 + t * 1.5) * 1.5);
-			const b = yy >= 0 && xx >= 0 && xx < W && rip > 0.35 ? boat[yy * W + xx] : -1;
-			return b >= 0 ? sea - (sea - b) * 0.6 * (1 - (y - wl) / (H - wl)) : sea;
+			const r = yy >= 0 && xx >= 0 && xx < W && rip > 0.35 ? boat[yy * W + xx] : -1;
+			return r >= 0 ? sea - (sea - r) * 0.6 * (1 - (y - wl) / (H - wl)) : sea;
 		};
 
+		// ---- interaction -------------------------------------------------------------
+
+		// client px -> canvas cell, or null when outside the canvas
+		const cell = (cx: number, cy: number) => {
+			const r = canvas.getBoundingClientRect();
+			const x = ((cx - r.left) * W) / r.width, y = ((cy - r.top) * H) / r.height;
+			return x >= 0 && x < W && y >= 0 && y < H ? ([x, y] as const) : null;
+		};
+
+		const splash = (x: number, y: number, amp: number) => {
+			const dx = x - W / 2;
+			if (ripples.length >= MAX_RIPPLES) ripples.shift();
+			ripples.push({ x, y, amp, t0: performance.now() / 1000, life: 1 + 1.2 * amp, dist: Math.hypot(dx, (y - wl) * SQUASH), dir: dx < 0 ? 1 : -1, hit: false });
+		};
+
+		const startle = (x: number, y: number) => {
+			birds.forEach((b, i) => {
+				const d = Math.hypot(b.x - x, b.y - y);
+				if (d > STARTLE_RADIUS) return;
+				b.vx = BIRDS[i][2] * 3.5;
+				b.vy = -20 * (1.2 - d / STARTLE_RADIUS);
+				b.ex = 1;
+			});
+		};
+
+		// a wave front reaching the hull gives it a kick; the springs do the rest
+		const rock = (dt: number) => {
+			for (const r of ripples) {
+				if (r.hit || (t - r.t0) * RIPPLE_SPEED < r.dist) continue;
+				const a = r.amp / (1 + r.dist / 30);
+				r.hit = true;
+				hull.rollV += r.dir * a * 0.4;
+				hull.bobV += a * 4;
+			}
+			hull.rollV += (-14 * hull.roll - 2.2 * hull.rollV) * dt;
+			hull.roll = clamp(hull.roll + hull.rollV * dt, -0.2, 0.2);
+			hull.bobV += (-18 * hull.bob - 3 * hull.bobV) * dt;
+			hull.bob = clamp(hull.bob + hull.bobV * dt, -3, 3);
+		};
+
+		// water brightness offsets: each ripple is a ringing band travelling outward, fading with age and thinning toward the horizon
+		const stir = () => {
+			if (!ripples.length && !stirred) return;
+			stirred = ripples.length > 0;
+			disp.fill(0);
+			for (const r of ripples) {
+				const age = t - r.t0, front = age * RIPPLE_SPEED, k = 0.45 * r.amp * (1 - age / r.life) ** 2, reach = front + 10;
+				const y1 = Math.min(H - 1, Math.ceil(r.y + reach / SQUASH));
+				for (let y = Math.max(Math.ceil(hz), Math.floor(r.y - reach / SQUASH)); y <= y1; y++) {
+					const depth = 0.4 + (0.6 * (y - hz)) / (H - hz);
+					const x1 = Math.min(W - 1, Math.ceil(r.x + reach));
+					for (let x = Math.max(0, Math.floor(r.x - reach)); x <= x1; x++) {
+						const o = Math.hypot(x - r.x, (y - r.y) * SQUASH) - front;
+						if (o * o < 100) disp[y * W + x] += k * depth * Math.cos(o * 0.8) * Math.exp(-(o * o) / 18);
+					}
+				}
+			}
+		};
+
+		// birds cruise, ease back to their altitude, dodge the cursor and bolt when the water is clicked
+		const fly = (dt: number) => {
+			const p = ptr && cell(ptr[0], ptr[1]);
+			birds.forEach((b, i) => {
+				const [, home, v] = BIRDS[i];
+				let ax = 0, ay = 0;
+				if (p) {
+					const dx = b.x - p[0], dy = b.y - p[1], d = Math.hypot(dx, dy);
+					if (d < FLEE_RADIUS) {
+						const k = ((1 - d / FLEE_RADIUS) * 200) / (d || 1);
+						ax = dx * k;
+						ay = dy * k;
+						b.ex = Math.max(b.ex, 1 - d / FLEE_RADIUS);
+					}
+				}
+				// never reverse: a bird slows down or dives rather than flying backwards
+				b.vx = clamp(b.vx + (ax + (v - b.vx) * 1.5) * dt, v * 0.3, v * 4);
+				b.vy += (ay + (home * hz + Math.sin(t * 0.8 + i) * 1.5 - b.y) * 4 - b.vy * 2.5) * dt;
+				b.x += b.vx * dt;
+				b.y = clamp(b.y + b.vy * dt, 2, hz - 4);
+				if (b.x > W + 6) b.x = -6;
+				b.ex = Math.max(0, b.ex - dt * 0.6);
+				b.ph += dt * (4 + 10 * b.ex); // flaps faster while spooked
+			});
+		};
+
+		const setHover = (on: boolean) => document.documentElement.toggleAttribute("data-sea-hover", on);
+
+		// the water answers clicks, and so do birds. Skip links, buttons and bare text so their own cursors win.
+		const clickable = (e: PointerEvent, c: readonly [number, number]) => {
+			const el = e.target as Element;
+			if (el.closest?.(INTERACTIVE) || (!el.childElementCount && el.textContent?.trim())) return false;
+			return c[1] >= hz || birds.some((b) => Math.hypot(b.x - c[0], b.y - c[1]) < 10);
+		};
+
+		const onMove = (e: PointerEvent) => {
+			if (!raf || e.pointerType === "touch") return;
+			const c = cell(e.clientX, e.clientY);
+			ptr = c ? [e.clientX, e.clientY] : null;
+			setHover(!!c && clickable(e, c));
+			if (!c || c[1] < hz) return;
+			// a trail of small ripples behind the cursor, spaced out so it reads as a wake
+			if (Math.hypot(c[0] - wake.x, (c[1] - wake.y) * SQUASH) > 12 && e.timeStamp - wake.at > 120) {
+				wake = { x: c[0], y: c[1], at: e.timeStamp };
+				splash(c[0], c[1], 0.3);
+			}
+		};
+
+		const onDown = (e: PointerEvent) => {
+			if (!raf || !e.isPrimary || (e.target as Element).closest?.(INTERACTIVE)) return;
+			const c = cell(e.clientX, e.clientY);
+			if (!c) return;
+			startle(c[0], c[1]);
+			if (c[1] >= hz) splash(c[0], c[1], 1);
+		};
+
+		// ---- render ------------------------------------------------------------------
+
 		const draw = () => {
-			if (!W) return;
 			sailX = ((W * 0.2 + t * 1.5) % (W + 16)) - 8;
 			for (let y = 0; y < H; y++) {
 				const keep = Math.min(y / (H * DISSOLVE), 1) ** 1.5; // chance an ink pixel survives, 0 at the top edge
-				const row = BAYER[y & 7];
-				for (let x = 0; x < W; x++) {
-					buf[y * W + x] = lum(x, y) < row[x & 7] && (keep >= 1 || hash(x, y, 1) < keep) ? ink : 0;
-				}
+				for (let x = 0, i = y * W; x < W; x++, i++)
+					buf[i] = lum(x, y) < BAYER[((y & 7) << 3) | (x & 7)] && (keep >= 1 || hash(x, y, 1) < keep) ? ink : 0;
 			}
 			// birds are drawn straight on top, flapping between two frames
-			BIRDS.forEach(([bx, by, v], i) => {
-				const px = Math.floor(((bx * W + v * t) % (W + 12)) - 6);
-				const py = Math.round(by * hz + Math.sin(t * 0.8 + i) * 1.5);
-				for (const [dx, dy] of WINGS[(Math.floor(t * 4) + i) & 1]) {
-					const X = px + dx, Y = py + dy;
+			for (const b of birds) {
+				const bx = Math.floor(b.x), by = Math.round(b.y);
+				for (const [dx, dy] of WINGS[Math.floor(b.ph) & 1]) {
+					const X = bx + dx, Y = by + dy;
 					if (X >= 0 && X < W && Y >= 0 && Y < H) buf[Y * W + X] = ink;
 				}
-			});
+			}
 			ctx.putImageData(img, 0, 0);
 		};
 
 		const loop = (now: number) => {
 			raf = requestAnimationFrame(loop);
-			if (now - last < FRAME_MS) return;
+			if (now - last < FRAME_MS || !W) return;
+			const dt = Math.min((now - last) / 1000, 0.1);
 			last = now;
 			t = now / 1000;
+			for (let i = ripples.length; i--; ) if (t - ripples[i].t0 > ripples[i].life) ripples.splice(i, 1);
+			rock(dt);
+			fly(dt);
 			paintBoat();
+			stir();
 			draw();
 		};
 
@@ -209,25 +354,49 @@ const config = JSON.stringify({ height, pixelSize });
 		const stop = () => {
 			cancelAnimationFrame(raf);
 			raf = 0;
+			setHover(false);
+		};
+
+		// ---- wiring ------------------------------------------------------------------
+
+		const { signal } = ac;
+		const ro = new ResizeObserver(resize);
+		const refresh = () => {
+			readInk();
+			if (reduced) draw();
+		};
+		const mo = new MutationObserver(refresh);
+		const io = new IntersectionObserver((entries) => {
+			if (!canvas.isConnected) return destroy();
+			entries[entries.length - 1].isIntersecting ? start() : stop();
+		});
+		const destroy = () => {
+			stop();
+			ac.abort();
+			ro.disconnect();
+			mo.disconnect();
+			io.disconnect();
 		};
 
 		readInk();
-		resize();
-		addEventListener("resize", resize);
-
-		const mo = new MutationObserver(() => {
-			readInk();
-			if (reduced) draw();
-		});
+		ro.observe(canvas); // also fires once on observe, which does the first resize
 		for (const el of [document.documentElement, document.body])
 			mo.observe(el, { attributes: true, attributeFilter: ["class", "data-theme", "style"] });
+		matchMedia("(prefers-color-scheme: dark)").addEventListener("change", refresh, { signal });
+		io.observe(canvas);
 
-		if (!reduced)
-			new IntersectionObserver(([e]) => {
-				if (!canvas.isConnected) { stop(); mo.disconnect(); removeEventListener("resize", resize); return; }
-				e.isIntersecting ? start() : stop();
-			}).observe(canvas);
+		if (!reduced) {
+			addEventListener("pointermove", onMove, { signal });
+			addEventListener("pointerdown", onDown, { signal });
+			addEventListener("pointerout", (e) => !e.relatedTarget && ((ptr = null), setHover(false)), { signal }); // cursor left the window
+		}
 	}
 
-	document.querySelectorAll<HTMLCanvasElement>("canvas.sea").forEach(init);
+	const scan = () =>
+		document.querySelectorAll<HTMLCanvasElement>("canvas.sea:not([data-ready])").forEach((c) => {
+			c.dataset.ready = "";
+			init(c);
+		});
+	scan();
+	document.addEventListener("astro:page-load", scan); // pages swapped by view transitions bring new canvases
 </script>
