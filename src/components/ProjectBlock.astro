@@ -1,39 +1,29 @@
 ---
 import Project from "./Project.astro";
 import Seperator from "./Seperator.astro";
-import StackDrawer from "./StackDrawer.astro";
-import type { IconKey } from "../data/stack-icons";
 
 const projects: {
 	title: string;
 	description: string;
 	link: string;
-	stack: IconKey[];
 }[] = [
 	{
 		title: "Lchsr",
 		description: "A simple local file server.",
 		link: "https://github.com/jyynso/lcshr",
-		stack: ["git"],
 	},
 	{
 		title: "Eikonix",
 		description: "A web-based artwork e-commerce platform.",
 		link: "https://github.com/jyynso/Eikonix",
-		stack: ["react", "sql", "git"],
 	},
 ];
 ---
 
 <div class="w-full max-w-sm md:max-w-none md:w-xl px-6 md:px-0 opacity-0 animate-fadeIn [animation-delay:0.8s]">
-	<h2 class="font-archivo text-base font-semibold tracking-tight text-text">Projects</h2>
+	<h2 class="font-archivo text-[15px] font-semibold tracking-tight text-text">Projects</h2>
 	<Seperator />
 	<div class="flex flex-col gap-item">
-		{projects.map(({ stack, ...project }) => (
-			<div>
-				<Project {...project} />
-				<StackDrawer keys={stack} />
-			</div>
-		))}
+		{projects.map((project) => <Project {...project} />)}
 	</div>
 </div>
