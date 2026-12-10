@@ -7,19 +7,19 @@ interface Props {
   svgPath: string;
 	viewBox?: string;
 	brand?: string;
+	copy?: string;
 }
 
-const { href, title, svgPath, viewBox = "0 0 256 256", brand = "var(--accent)" } = Astro.props;
+const { href, title, svgPath, viewBox = "0 0 256 256", brand = "var(--accent)", copy } = Astro.props;
 ---
-<Tooltip text={title}>
+<Tooltip text={copy ?? title} copy={copy}>
   <div
-    class="bg-transparent px-1 transition-transform duration-200 hover:-translate-y-0.5">
+    class="bg-transparent px-1">
     <a
       href={href}
       target="_blank"
       rel="noopener noreferrer"
       aria-label={title}
-      data-magnet
       style={`--brand:${brand}`}
       class="group/icon block rounded-sm p-0.5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent/70 focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
     >
@@ -34,36 +34,3 @@ const { href, title, svgPath, viewBox = "0 0 256 256", brand = "var(--accent)" }
     </a>
 </div>
 </Tooltip>
-
-<script>
-	const hoverable = window.matchMedia("(hover: hover)");
-	const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
-	const PULL = 2; // px
-
-	const glide = (el: HTMLElement, x: number, y: number, ms: number, easing: string) => {
-		const from = getComputedStyle(el).transform; // read before cancelling so motion stays continuous
-		el.getAnimations().forEach((a) => a.cancel());
-		el.animate(
-			[{ transform: from }, { transform: `translate(${x}px, ${y}px)` }],
-			{ duration: ms, easing, fill: "forwards" },
-		);
-	};
-
-	document.querySelectorAll<HTMLElement>("[data-magnet]").forEach((el) => {
-		const box = el.parentElement!;
-		const clamp = (n: number) => Math.max(-PULL, Math.min(PULL, n));
-
-		el.addEventListener("pointermove", (e) => {
-			if (e.pointerType !== "mouse" || !hoverable.matches || reduce.matches) return;
-			const r = box.getBoundingClientRect();
-			const x = ((e.clientX - r.left - r.width / 2) / (r.width / 2)) * PULL;
-			const y = ((e.clientY - r.top - r.height / 2) / (r.height / 2)) * PULL;
-			glide(el, clamp(x), clamp(y), 120, "ease-out");
-		});
-
-		el.addEventListener("pointerleave", () => {
-			if (reduce.matches) return;
-			glide(el, 0, 0, 260, "cubic-bezier(0.22, 1, 0.36, 1)");
-		});
-	});
-</script>

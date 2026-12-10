@@ -32,8 +32,8 @@ html::-webkit-scrollbar {
 	--font-atkinson: 'Atkinson Hyperlegible', sans-serif;
 
   /* vertical rhythm: section-to-section, item-to-item (heading gap lives in Seperator) */
-  --spacing-section: 2.5rem;
-  --spacing-item: 0.75rem;
+  --spacing-section: 1.75rem;
+  --spacing-item: 0.375rem;
 
   --animate-fadeIn: fadeIn 0.4s ease-out forwards;
 
