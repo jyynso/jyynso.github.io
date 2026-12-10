@@ -39,7 +39,7 @@ const links = [
 			occasionally drawing and reading. Reach out at{" "}
 			<a
 				href="mailto:ecwt26@gmail.com"
-				class="text-text rounded-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent/70 focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
+				class="mail relative inline-block text-text rounded-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent/70 focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
 			>ecwt26@gmail.com</a>{" "}
 			<button
 				type="button"
@@ -63,7 +63,7 @@ const links = [
 						<rect x="5.5" y="5.5" width="8" height="8" rx="1.75" />
 						<path d="M10.5 3.5v-.25A1.75 1.75 0 0 0 8.75 1.5h-5.5A1.75 1.75 0 0 0 1.5 3.25v5.5a1.75 1.75 0 0 0 1.75 1.75h.25" />
 					</g>
-					<path class="ico-check" d="M3 8.5l3.5 3.5L13 4.5" />
+					<path class="ico-check" pathLength="1" d="M3 8.5l3.5 3.5L13 4.5" />
 				</svg>
 			</button>
 			<span class="sr-only" aria-live="polite" data-copy-status></span>
@@ -72,6 +72,32 @@ const links = [
 </div>
 
 <style>
+	.mail::after {
+		content: "";
+		position: absolute;
+		inset: auto 0 0 0;
+		height: 2px;
+		background: radial-gradient(circle, var(--accent) 0.85px, transparent 1.1px) 0 0 / 5px 2px repeat-x;
+		opacity: 0;
+		transform: translateY(2px);
+		clip-path: inset(0 100% 0 0);
+		transition:
+			opacity 200ms ease,
+			transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+			clip-path 300ms cubic-bezier(0.22, 1, 0.36, 1);
+	}
+	.mail:hover::after,
+	.mail:focus-visible::after {
+		opacity: 1;
+		transform: translateY(0);
+		clip-path: inset(0);
+		animation: dots-march 1s linear infinite;
+	}
+	@keyframes dots-march {
+		to {
+			background-position-x: 5px;
+		}
+	}
 	.ico-copy,
 	.ico-check {
 		transform-box: fill-box;
@@ -90,7 +116,12 @@ const links = [
 	.ico-check {
 		color: var(--accent);
 		opacity: 0;
-		transform: scale(0.6);
+		transform: none;
+		stroke-dasharray: 1;
+		stroke-dashoffset: 1; /* path fully undrawn */
+		transition:
+			opacity 80ms linear,
+			stroke-dashoffset 150ms ease-in;
 	}
 	button[data-copied] .ico-copy {
 		opacity: 0;
@@ -98,16 +129,30 @@ const links = [
 	}
 	button[data-copied] .ico-check {
 		opacity: 1;
-		transform: scale(1);
+		stroke-dashoffset: 0; /* stroke draws in like a pen tick */
+		transition:
+			opacity 80ms linear,
+			stroke-dashoffset 320ms cubic-bezier(0.22, 1, 0.36, 1) 90ms;
 	}
 	@media (prefers-reduced-motion: reduce) {
+		.mail::after {
+			transform: none;
+			clip-path: none;
+			transition: opacity 200ms linear;
+		}
+		.mail:hover::after,
+		.mail:focus-visible::after {
+			animation: none;
+		}
 		.ico-copy,
 		.ico-check {
 			transition: opacity 200ms linear;
 		}
 		.ico-check,
-		button[data-copied] .ico-copy,
 		button[data-copied] .ico-check {
+			transition: opacity 200ms linear;
+		}
+		button[data-copied] .ico-copy {
 			transform: none;
 		}
 	}
