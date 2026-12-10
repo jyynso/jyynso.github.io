@@ -6,25 +6,28 @@ interface Props {
   title: string;
   svgPath: string;
 	viewBox?: string;
+	brand?: string;
+	copy?: string;
 }
 
-const { href, title, svgPath, viewBox = "0 0 256 256" } = Astro.props;
+const { href, title, svgPath, viewBox = "0 0 256 256", brand = "var(--accent)", copy } = Astro.props;
 ---
-<Tooltip text={title}>
+<Tooltip text={copy ?? title} copy={copy}>
   <div
-    class="bg-transparent px-1 transition-transform duration-200 hover:-translate-y-0.5">
+    class="bg-transparent px-1">
     <a
       href={href}
       target="_blank"
       rel="noopener noreferrer"
       aria-label={title}
+      style={`--brand:${brand}`}
       class="group/icon block rounded-sm p-0.5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent/70 focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
     >
       <svg
         xmlns="http://www.w3.org/2000/svg"
         width="20"
         height="20"
-        class="fill-muted transition-colors duration-200 group-hover/icon:fill-accent group-focus-visible/icon:fill-accent"
+        class="fill-muted transition-colors duration-[160ms] group-hover/icon:fill-(--brand) group-focus-visible/icon:fill-(--brand)"
         viewBox={viewBox}
         set:html={svgPath}
       />

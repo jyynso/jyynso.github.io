@@ -7,7 +7,7 @@ interface Comp {
 	startDate: string;
 	endDate: string;
 	location: string;
-	url?: string;
+	summary: string;
 }
 
 const pssic: Comp = {
@@ -15,46 +15,198 @@ const pssic: Comp = {
 	role: "Software Developer Intern",
 	startDate: "Sep 2026",
 	endDate: "Nov 2026",
-	location: "QC, PH",
+	location: "Quezon City",
+	summary: "Built and shipped eRIS, a full-stack electronic receipt issuance web application.",
 };
 
 const companyList: Comp[] = [pssic];
 ---
 
 <section class="w-full max-w-sm md:max-w-none md:w-xl px-6 md:px-0 opacity-0 animate-fadeIn [animation-delay:0.7s]">
-	<h2 class="font-archivo text-base font-semibold tracking-tight text-text">Experience</h2>
-	<Seperator class="mt-2 mb-2.5 md:mb-3" />
-	<div class="flex flex-col gap-1">
-		{companyList.map(({ name, role, startDate, endDate, location, url }) => {
-			const Tag = url ? "a" : "article";
-			return (
-				<Tag
-					{...(url ? { href: url, target: "_blank", rel: "noopener noreferrer" } : {})}
-					class:list={[
-						"group flex flex-row items-start justify-between gap-4 px-2.5 py-2 -mx-2.5 rounded-md transition-colors duration-200",
-						url && "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent",
-					]}
+	<h2 class="font-archivo text-[15px] font-semibold tracking-tight text-text">Experience</h2>
+	<Seperator />
+	<div class="flex flex-col gap-item">
+		{companyList.map(({ name, role, startDate, endDate, location, summary }, i) => (
+			<div class="exp">
+				<button
+					type="button"
+					aria-expanded="false"
+					aria-controls={`exp-${i}`}
+					class="exp-row group relative flex w-full flex-row items-start justify-between gap-4 px-2.5 py-2 -mx-2.5 rounded-md text-left cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent/70"
+					style="width: calc(100% + 1.25rem)"
 				>
-					<div class="flex flex-col gap-0.5 min-w-0">
-						<h3 class="font-archivo text-base font-semibold leading-snug text-text group-hover:text-accent transition-colors duration-200">
-							{role}
-						</h3>
-						<span class="font-atkinson text-sm leading-snug text-muted group-hover:text-text transition-colors duration-200">
-							@ {name}
+					<div class="flex flex-row items-start min-w-0">
+						<span class="exp-slot shrink-0">
+						<svg
+							class="exp-mark mt-[5px] block text-muted"
+							width="10"
+							height="10"
+							viewBox="0 0 10 10"
+							aria-hidden="true"
+						>
+							<circle class="exp-dot" cx="5" cy="5" r="1.5" fill="currentColor" />
+							<g class="exp-ast" stroke="currentColor" stroke-width="1.25" stroke-linecap="round">
+								<line x1="5" y1="0.75" x2="5" y2="9.25" />
+								<line x1="1.32" y1="2.875" x2="8.68" y2="7.125" />
+								<line x1="1.32" y1="7.125" x2="8.68" y2="2.875" />
+							</g>
+						</svg>
 						</span>
+						<div class="flex flex-col gap-0.5 min-w-0">
+							<h3 class="font-archivo text-[15px] font-semibold leading-snug text-text transition-colors duration-200 group-hover:text-accent">
+								{role}
+							</h3>
+							<span class="font-atkinson text-[13.5px] leading-snug text-muted transition-colors duration-200 group-hover:text-text">
+								@ {name}
+							</span>
+						</div>
 					</div>
-					<div class="flex flex-col items-end text-right gap-0.5 pt-0.5 shrink-0 font-plexMono tabular-nums">
-						<div class="flex flex-row items-center gap-1 text-xs leading-snug text-xtraMuted group-hover:text-muted transition-colors duration-200">
+					<div class="flex flex-col items-end text-right gap-0.5 pt-0.5 shrink-0 font-plexMono tabular-nums text-xs leading-snug text-xtraMuted">
+						<div class="flex flex-row items-center gap-1">
 							<span>{startDate}</span>
 							<span aria-hidden="true">&ndash;</span>
 							<span>{endDate}</span>
 						</div>
-						<span class="text-[11px] leading-snug text-xtraMuted/75 group-hover:text-xtraMuted transition-colors duration-200">
-							{location}
-						</span>
+						<span>{location}</span>
 					</div>
-				</Tag>
-			);
-		})}
+				</button>
+				<div id={`exp-${i}`} class="exp-drawer">
+					<div class="exp-clip">
+						<p class="exp-text font-atkinson text-[13.5px] leading-snug text-muted pt-0.5 pb-1">
+							{summary}
+						</p>
+					</div>
+				</div>
+			</div>
+		))}
 	</div>
 </section>
+
+<style>
+	.exp-slot {
+		width: 0;
+		overflow: hidden;
+		transition: width 160ms cubic-bezier(0.22, 1, 0.36, 1);
+	}
+	.exp-mark {
+		transition:
+			opacity 160ms cubic-bezier(0.22, 1, 0.36, 1),
+			transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+			color 160ms ease;
+	}
+	.exp-dot,
+	.exp-ast {
+		transform-origin: 5px 5px;
+	}
+	.exp-dot {
+		transition: opacity 160ms ease;
+	}
+	.exp-ast {
+		opacity: 0;
+		transform: rotate(0deg);
+		transition:
+			opacity 160ms ease,
+			transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1);
+	}
+
+	/* hover devices: hidden at rest, revealed on hover/focus */
+	@media (hover: hover) {
+		.exp-mark {
+			opacity: 0;
+			transform: scale(0.75);
+		}
+		.exp-row:hover .exp-mark,
+		.exp-row:focus-visible .exp-mark {
+			opacity: 1;
+			transform: scale(1);
+		}
+		.exp-row:hover .exp-slot,
+		.exp-row:focus-visible .exp-slot {
+			width: 1rem;
+		}
+	}
+	/* touch devices: faint hint that the row expands */
+	@media (hover: none) {
+		.exp-mark {
+			opacity: 0.45;
+		}
+		.exp-slot {
+			width: 1rem;
+		}
+	}
+
+	/* expanded: stays visible, dot -> rotated accent asterisk */
+	.exp-row[aria-expanded="true"] .exp-mark {
+		opacity: 1;
+		transform: scale(1);
+		color: var(--accent);
+	}
+	.exp-row[aria-expanded="true"] .exp-slot {
+		width: 1rem;
+	}
+	.exp-row[aria-expanded="true"] .exp-dot {
+		opacity: 0;
+	}
+	.exp-row[aria-expanded="true"] .exp-ast {
+		opacity: 1;
+		transform: rotate(45deg);
+	}
+
+	.exp-drawer {
+		display: grid;
+		grid-template-rows: 0fr;
+		visibility: hidden;
+		transition:
+			grid-template-rows 260ms cubic-bezier(0.22, 1, 0.36, 1),
+			visibility 0s linear 260ms;
+	}
+	.exp-clip {
+		overflow: hidden;
+		min-height: 0;
+	}
+	.exp-text {
+		opacity: 0;
+		transform: translateY(4px);
+		transition:
+			opacity 260ms cubic-bezier(0.22, 1, 0.36, 1),
+			transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+			padding-left 160ms cubic-bezier(0.22, 1, 0.36, 1);
+	}
+	.exp-row[aria-expanded="true"] + .exp-drawer {
+		grid-template-rows: 1fr;
+		visibility: visible;
+		transition-delay: 0s;
+	}
+	.exp-row[aria-expanded="true"] + .exp-drawer .exp-text {
+		opacity: 1;
+		transform: translateY(0);
+		padding-left: 1rem; /* matches .exp-slot so the summary lines up with the title */
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.exp-slot,
+		.exp-mark,
+		.exp-dot,
+		.exp-ast,
+		.exp-drawer,
+		.exp-text {
+			transition: none;
+		}
+		.exp-mark,
+		.exp-text,
+		.exp-ast {
+			transform: none;
+		}
+		.exp-row[aria-expanded="true"] .exp-ast {
+			transform: rotate(45deg);
+		}
+	}
+</style>
+
+<script>
+	document.querySelectorAll<HTMLButtonElement>(".exp-row").forEach((btn) => {
+		btn.addEventListener("click", () => {
+			btn.setAttribute("aria-expanded", String(btn.getAttribute("aria-expanded") !== "true"));
+		});
+	});
+</script>
