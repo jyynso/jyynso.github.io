@@ -1,43 +1,63 @@
 ---
 interface Props {
 	text: string;
+	copy?: string; // when set, tooltip is anchored above the trigger with a copy button
 }
-const { text } = Astro.props;
+const { text, copy } = Astro.props;
 ---
 
-<div class="group relative" data-tooltip-trigger>
+<div class="group relative" data-tooltip-trigger data-copy={copy}>
 	<slot />
 	<span
 		role="tooltip"
 		data-tooltip-content
 		class:list={[
 			"absolute top-0 left-0 z-50 whitespace-nowrap px-2.5 py-1",
+			copy && "flex items-center gap-1.5 pb-2.5 group-hover:pointer-events-auto group-focus-within:pointer-events-auto",
 			"font-plexMono text-[10px] font-semibold tracking-widest text-text/90",
-			"pointer-events-none opacity-0 blur-[2px]",
+			"pointer-events-none opacity-0 blur-[2px] translate-y-1",
 			"[text-shadow:0_1px_2px_rgba(0,0,0,0.12)]",
-			"transition-[opacity,filter] duration-300 ease-out",
-			"group-hover:opacity-100 group-hover:blur-none",
-			"group-focus-within:opacity-100 group-focus-within:blur-none",
+			// exit is quicker than enter; `translate` is separate from the inline `transform` that tracks the cursor
+			"transition-[opacity,filter,translate] duration-[120ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
+			"group-hover:opacity-100 group-hover:blur-none group-hover:translate-y-0 group-hover:duration-[180ms]",
+			"group-focus-within:opacity-100 group-focus-within:blur-none group-focus-within:translate-y-0 group-focus-within:duration-[180ms]",
 		]}
 	>
 		{text}
+		{copy && (
+			<button
+				type="button"
+				data-copy-btn
+				aria-label="copy"
+				class="group/copy relative block size-3 shrink-0 cursor-pointer rounded-sm text-muted transition-colors duration-[160ms] hover:text-text focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent/70"
+			>
+				<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" class="absolute inset-0 size-3 transition-opacity duration-[160ms] group-data-[copied]/copy:opacity-0"><path d="M216,32H88a8,8,0,0,0-8,8V80H40a8,8,0,0,0-8,8V216a8,8,0,0,0,8,8H168a8,8,0,0,0,8-8V176h40a8,8,0,0,0,8-8V40A8,8,0,0,0,216,32ZM160,208H48V96H160Zm48-48H176V88a8,8,0,0,0-8-8H96V48H208Z"></path></svg>
+				<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" class="absolute inset-0 size-3 opacity-0 transition-opacity duration-[160ms] group-data-[copied]/copy:opacity-100"><path d="M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z"></path></svg>
+			</button>
+		)}
 	</span>
 </div>
 
 <script>
+	const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+	const ABOVE = -34; // sits above the cursor, clear of the icon
+
 	const forceHide = (tooltip: HTMLElement) => {
 		tooltip.style.setProperty("opacity", "0", "important");
 		tooltip.style.setProperty("filter", "blur(2px)", "important");
+		tooltip.style.setProperty("translate", `0 ${reduce.matches ? 0 : 4}px`, "important");
 	};
 
 	const forceShow = (tooltip: HTMLElement) => {
 		tooltip.style.setProperty("opacity", "1", "important");
 		tooltip.style.setProperty("filter", "blur(0px)", "important");
+		tooltip.style.setProperty("translate", "0 0", "important");
 	};
 
 	const clearForce = (tooltip: HTMLElement) => {
 		tooltip.style.removeProperty("opacity");
 		tooltip.style.removeProperty("filter");
+		tooltip.style.removeProperty("translate");
 	};
 	const targets = new Map<HTMLElement, { x: number; y: number }>();
 	const current = new Map<HTMLElement, { x: number; y: number }>();
@@ -89,13 +109,33 @@ const { text } = Astro.props;
 
 			tooltip.style.transform = `translate3d(0px, 0px, 0) translate(-50%, 0)`;
 
+			// copy variant: anchored above the trigger so the button is reachable
+			if (trigger.dataset.copy) {
+				const btn = tooltip.querySelector<HTMLButtonElement>("[data-copy-btn]")!;
+				const anchor = () => {
+					tooltip.style.transform = `translate3d(${trigger.clientWidth / 2}px, 0, 0) translate(-50%, -100%)`;
+					clearForce(tooltip);
+				};
+				trigger.addEventListener("pointerenter", anchor);
+				trigger.addEventListener("focusin", anchor);
+				trigger.addEventListener("pointerleave", () => forceHide(tooltip));
+				btn.addEventListener("click", async () => {
+					try {
+						await navigator.clipboard.writeText(trigger.dataset.copy!);
+						btn.setAttribute("data-copied", "");
+						setTimeout(() => btn.removeAttribute("data-copied"), 1200);
+					} catch {}
+				});
+				return;
+			}
+
 			trigger.addEventListener("pointerenter", (event) => {
 				if (event.pointerType === "touch") return;
 				clearForce(tooltip);
 				const bounds = trigger.getBoundingClientRect();
 				const pos = {
 					x: event.clientX - bounds.left,
-					y: event.clientY - bounds.top + 12,
+					y: event.clientY - bounds.top + ABOVE,
 				};
 				targets.set(tooltip, pos);
 				current.set(tooltip, { ...pos });
@@ -108,7 +148,7 @@ const { text } = Astro.props;
 				const bounds = trigger.getBoundingClientRect();
 				targets.set(tooltip, {
 					x: event.clientX - bounds.left,
-					y: event.clientY - bounds.top + 12,
+					y: event.clientY - bounds.top + ABOVE,
 				});
 				startLoop();
 			});
@@ -137,7 +177,7 @@ const { text } = Astro.props;
 				const bounds = trigger.getBoundingClientRect();
 				const pos = {
 					x: (event as MouseEvent).clientX - bounds.left,
-					y: (event as MouseEvent).clientY - bounds.top + 12,
+					y: (event as MouseEvent).clientY - bounds.top + ABOVE,
 				};
 				targets.set(tooltip, pos);
 				current.set(tooltip, { ...pos });
