@@ -20,18 +20,15 @@ const { color = "var(--boat-color, var(--text))", height = 180, pixelSize = 2 } 
 <style>
 	.sea {
 		display: block;
-		width: 100vw;
-		margin-left: calc(50% - 50vw);
+		width: 100%;
 		color: var(--c);
 		image-rendering: pixelated;
 		pointer-events: none; /* the footer stays clickable; pointer input is read from window instead */
 		user-select: none;
 	}
-</style>
 
-<style is:global>
 	/* the canvas can't take a cursor itself (pointer-events: none), so the script flags the root while the cursor is over something clickable */
-	:root[data-sea-hover] {
+	:global(:root[data-sea-hover]) {
 		cursor: pointer;
 	}
 </style>

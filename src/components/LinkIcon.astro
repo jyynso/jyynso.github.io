@@ -12,7 +12,7 @@ interface Props {
 
 const { href, title, svgPath, viewBox = "0 0 256 256", brand = "var(--accent)", copy } = Astro.props;
 ---
-<Tooltip text={copy ?? title} copy={copy}>
+<Tooltip text={copy ?? title} copy={copy} external={href.startsWith("http")}>
   <div
     class="bg-transparent px-1">
     <a
@@ -21,7 +21,7 @@ const { href, title, svgPath, viewBox = "0 0 256 256", brand = "var(--accent)", 
       rel="noopener noreferrer"
       aria-label={title}
       style={`--brand:${brand}`}
-      class="group/icon block rounded-sm p-0.5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent/70 focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
+      class="group/icon block rounded-sm p-0.5 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
     >
       <svg
         xmlns="http://www.w3.org/2000/svg"

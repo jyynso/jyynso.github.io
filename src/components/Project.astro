@@ -10,15 +10,15 @@ interface Props {
 const { title, description, link } = Astro.props;
 ---
 
-<a href={link} target="_blank" rel="noopener noreferrer" class="block group/proj rounded-md focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent/70 focus-visible:ring-offset-2 focus-visible:ring-offset-bg">
-	<Tooltip text="go to repo">
+<a href={link} target="_blank" rel="noopener noreferrer" class="block group/proj rounded-md focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-bg">
+	<Tooltip external={link.startsWith("http")}>
 		<div class="px-2.5 py-2 -mx-2.5 rounded-md transition-all duration-200 group-hover/proj:-translate-y-0.5">
 			<div class="flex flex-col md:flex-row md:justify-between md:items-baseline gap-x-2">
-				<h3 class="font-archivo text-[15px] font-semibold leading-snug text-text transition-colors duration-200 group-hover/proj:text-accent group-focus-visible/proj:text-accent">
+				<h3 class="font-archivo text-section font-semibold leading-snug text-text transition-colors duration-200 group-focus-visible/proj:text-accent">
 					{title}
 				</h3>
 			</div>
-			<p class="font-atkinson text-[13.5px] leading-snug text-muted transition-colors duration-200 group-hover/proj:text-text group-focus-visible/proj:text-text mt-0.5">
+			<p class="font-atkinson text-copy leading-snug text-muted transition-colors duration-200 group-hover/proj:text-text group-focus-visible/proj:text-text mt-0.5">
 				{description}
 			</p>
 		</div>
