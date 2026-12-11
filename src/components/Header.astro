@@ -1,22 +1,7 @@
 ---
-import ThemeBtn from "../components/SwitchTheme.astro";
 ---
 
-<div class="flex items-center justify-between gap-4 w-full max-w-sm md:max-w-none md:w-xl mb-auto pt-4 pb-2 px-6 md:px-0 opacity-0 animate-fadeIn [animation-delay:1s]">
-	<div
-		id="now-playing"
-		class="font-plexMono flex min-w-0 flex-1 justify-start items-center gap-1.5 text-xs text-xtraMuted transition-opacity duration-200 ease-in-out"
-	>
-		<svg
-			width="14"
-			height="14"
-			class="fill-current shrink-0 opacity-75"
-			viewBox="0 0 256 256"
-			aria-hidden="true"
-		>
-			<path d="M201.89,54.66A103.43,103.43,0,0,0,128.79,24H128A104,104,0,0,0,24,128v56a24,24,0,0,0,24,24H64a24,24,0,0,0,24-24V144a24,24,0,0,0-24-24H40.36A88,88,0,0,1,128,40h.67a87.71,87.71,0,0,1,87,80H192a24,24,0,0,0-24,24v40a24,24,0,0,0,24,24h16a24,24,0,0,0,24-24V128A103.41,103.41,0,0,0,201.89,54.66ZM64,136a8,8,0,0,1,8,8v40a8,8,0,0,1-8,8H48a8,8,0,0,1-8-8V136Zm152,48a8,8,0,0,1-8,8H192a8,8,0,0,1-8-8V144a8,8,0,0,1,8-8h24Z"></path>
-		</svg>
-	</div>
+<div class="flex items-center justify-end gap-4 w-full max-w-sm md:max-w-none md:w-xl mb-auto pt-4 pb-2 px-6 md:px-0 opacity-0 animate-fadeIn [animation-delay:1s]">
 	<span class="flex items-center shrink-0 font-plexMono text-xs text-xtraMuted tabular-nums gap-2">
 		<p id="clock"></p>
 		<p aria-hidden="true">·</p>
@@ -38,82 +23,4 @@ import ThemeBtn from "../components/SwitchTheme.astro";
 		update();
 		setInterval(update, 30_000);
 	}
-
-	interface NowPlayingResponse {
-		isPlaying: boolean;
-		title?: string;
-		artist?: string;
-		albumArt?: string | null;
-		songUrl?: string;
-		playedAt?: number | null;
-	}
-
-	const noteIcon = `<svg
-		width="14"
-		height="14"
-		class="fill-current shrink-0"
-		viewBox="0 0 256 256"
-		aria-hidden="true"><path d="M232,128v56a24,24,0,0,1-24,24H192a24,24,0,0,1-24-24V144a24,24,0,0,1,24-24h23.65a87.71,87.71,0,0,0-87-80H128a88,88,0,0,0-87.64,80H64a24,24,0,0,1,24,24v40a24,24,0,0,1-24,24H48a24,24,0,0,1-24-24V128A104.11,104.11,0,0,1,201.89,54.66,103.41,103.41,0,0,1,232,128Z"></path>
-		</svg>`;
-
-	const idleIcon = `<svg
-		width="14"
-		height="14"
-		class="fill-current shrink-0 opacity-75"
-		viewBox="0 0 256 256"
-		aria-hidden="true"><path d="M201.89,54.66A103.43,103.43,0,0,0,128.79,24H128A104,104,0,0,0,24,128v56a24,24,0,0,0,24,24H64a24,24,0,0,0,24-24V144a24,24,0,0,0-24-24H40.36A88,88,0,0,1,128,40h.67a87.71,87.71,0,0,1,87,80H192a24,24,0,0,0-24,24v40a24,24,0,0,0,24,24h16a24,24,0,0,0,24-24V128A103.41,103.41,0,0,0,201.89,54.66ZM64,136a8,8,0,0,1,8,8v40a8,8,0,0,1-8,8H48a8,8,0,0,1-8-8V136Zm152,48a8,8,0,0,1-8,8H192a8,8,0,0,1-8-8V144a8,8,0,0,1,8-8h24Z"></path>
-		</svg>`;
-
-	let lastKey = "";
-
-	function renderTrack(el: HTMLElement, data: NowPlayingResponse, live: boolean) {
-		if (!live) {
-			el.innerHTML = idleIcon;
-			return;
-		}
-		el.innerHTML = `<a target="_blank" rel="noopener noreferrer" class="font-plexMono text-xs text-muted flex flex-row items-center gap-1.5 min-w-0 rounded-sm hover:text-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent/70 focus-visible:ring-offset-2 focus-visible:ring-offset-bg transition-colors duration-200">${noteIcon}<span class="marquee-box overflow-hidden min-w-0"><span class="marquee-text inline-block whitespace-nowrap"><span class="font-bold title"></span> · <span class="artist"></span></span></span></a>`;
-		const a = el.querySelector("a")!;
-		if (data.songUrl?.startsWith("https://")) a.href = data.songUrl;
-		a.querySelector(".title")!.textContent = data.title ?? "";
-		a.querySelector(".artist")!.textContent = data.artist ?? "";
-
-		// scroll only when text is cut off; ping-pong at ~30px/s
-		const box = a.querySelector<HTMLElement>(".marquee-box")!;
-		const text = a.querySelector<HTMLElement>(".marquee-text")!;
-		const shift = text.scrollWidth - box.clientWidth;
-		if (shift > 0) {
-			box.classList.add("marquee");
-			text.style.setProperty("--shift", `-${shift}px`);
-			text.style.setProperty("--dur", `${shift / 30 + 3}s`);
-		}
-	}
-
-	function updateNowPlaying() {
-		if (document.hidden) return;
-		fetch("https://spot-api-orcin.vercel.app/api/nowPlaying")
-			.then((res) => {
-				if (!res.ok) throw new Error(String(res.status));
-				return res.json();
-			})
-			.then((data: NowPlayingResponse) => {
-				const el = document.getElementById("now-playing");
-				if (!el) return;
-
-				const live = data.isPlaying;
-				const key = live ? `${data.title}-${data.artist}` : "idle";
-				if (key === lastKey) return;
-				lastKey = key;
-
-				el.classList.add("opacity-0");
-				setTimeout(() => {
-					renderTrack(el, data, live);
-					el.classList.remove("opacity-0");
-				}, 200);
-			})
-			.catch(() => {}); // keep last state on failure
-	}
-
-	updateNowPlaying();
-	setInterval(updateNowPlaying, 20000);
-	document.addEventListener("visibilitychange", updateNowPlaying);
 </script>

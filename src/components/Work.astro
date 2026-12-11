@@ -35,28 +35,26 @@ const companyList: Comp[] = [pssic];
 					class="exp-row group relative flex w-full flex-row items-start justify-between gap-4 px-2.5 py-2 -mx-2.5 rounded-md text-left cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent/70"
 					style="width: calc(100% + 1.25rem)"
 				>
+					<svg
+						class="exp-mark text-muted"
+						width="10"
+						height="10"
+						viewBox="0 0 10 10"
+						aria-hidden="true"
+					>
+						<circle class="exp-dot" cx="5" cy="5" r="1.5" fill="currentColor" />
+						<g class="exp-ast" stroke="currentColor" stroke-width="1.25" stroke-linecap="round">
+							<line x1="5" y1="0.75" x2="5" y2="9.25" />
+							<line x1="1.32" y1="2.875" x2="8.68" y2="7.125" />
+							<line x1="1.32" y1="7.125" x2="8.68" y2="2.875" />
+						</g>
+					</svg>
 					<div class="flex flex-row items-start min-w-0">
-						<span class="exp-slot shrink-0">
-						<svg
-							class="exp-mark mt-[5px] block text-muted"
-							width="10"
-							height="10"
-							viewBox="0 0 10 10"
-							aria-hidden="true"
-						>
-							<circle class="exp-dot" cx="5" cy="5" r="1.5" fill="currentColor" />
-							<g class="exp-ast" stroke="currentColor" stroke-width="1.25" stroke-linecap="round">
-								<line x1="5" y1="0.75" x2="5" y2="9.25" />
-								<line x1="1.32" y1="2.875" x2="8.68" y2="7.125" />
-								<line x1="1.32" y1="7.125" x2="8.68" y2="2.875" />
-							</g>
-						</svg>
-						</span>
 						<div class="flex flex-col gap-0.5 min-w-0">
 							<h3 class="font-archivo text-[15px] font-semibold leading-snug text-text">
 								{role}
 							</h3>
-							<span class="font-atkinson text-[13.5px] leading-snug text-muted transition-colors duration-200 group-hover:text-text">
+							<span class="font-atkinson text-[13.5px] leading-snug text-muted">
 								@ {name}
 							</span>
 						</div>
@@ -83,12 +81,14 @@ const companyList: Comp[] = [pssic];
 </section>
 
 <style>
-	.exp-slot {
-		width: 0;
-		overflow: hidden;
-		transition: width 160ms cubic-bezier(0.22, 1, 0.36, 1);
-	}
+	/* the mark lives in the left gutter, outside the text column, so it never pushes text.
+	   The row is already offset -10px (-mx-2.5) so its text sits flush with the divider;
+	   left: -0.25rem puts the 10px mark 4px clear of the text, well inside mobile's px-6 gutter. */
 	.exp-mark {
+		position: absolute;
+		top: 13px;
+		left: -0.25rem;
+		pointer-events: none;
 		transition:
 			opacity 160ms cubic-bezier(0.22, 1, 0.36, 1),
 			transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
@@ -120,18 +120,11 @@ const companyList: Comp[] = [pssic];
 			opacity: 1;
 			transform: scale(1);
 		}
-		.exp-row:hover .exp-slot,
-		.exp-row:focus-visible .exp-slot {
-			width: 1rem;
-		}
 	}
 	/* touch devices: faint hint that the row expands */
 	@media (hover: none) {
 		.exp-mark {
 			opacity: 0.45;
-		}
-		.exp-slot {
-			width: 1rem;
 		}
 	}
 
@@ -140,9 +133,6 @@ const companyList: Comp[] = [pssic];
 		opacity: 1;
 		transform: scale(1);
 		color: var(--accent);
-	}
-	.exp-row[aria-expanded="true"] .exp-slot {
-		width: 1rem;
 	}
 	.exp-row[aria-expanded="true"] .exp-dot {
 		opacity: 0;
@@ -169,8 +159,7 @@ const companyList: Comp[] = [pssic];
 		transform: translateY(4px);
 		transition:
 			opacity 260ms cubic-bezier(0.22, 1, 0.36, 1),
-			transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
-			padding-left 160ms cubic-bezier(0.22, 1, 0.36, 1);
+			transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
 	}
 	.exp-row[aria-expanded="true"] + .exp-drawer {
 		grid-template-rows: 1fr;
@@ -180,11 +169,9 @@ const companyList: Comp[] = [pssic];
 	.exp-row[aria-expanded="true"] + .exp-drawer .exp-text {
 		opacity: 1;
 		transform: translateY(0);
-		padding-left: 1rem; /* matches .exp-slot so the summary lines up with the title */
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		.exp-slot,
 		.exp-mark,
 		.exp-dot,
 		.exp-ast,
