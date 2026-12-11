@@ -21,7 +21,7 @@ const links = [
 ];
 ---
 
-<div class="w-full max-w-sm md:max-w-none md:w-xl px-6 md:px-0">
+<div class="content-column">
 	<div class="flex flex-row items-center justify-between opacity-0 animate-fadeIn [animation-delay:0.1s]">
 		<h1 class="font-archivo my-2 text-2xl font-semibold tracking-tight text-text">Jobert Ecawat</h1>
 		<div class="flex flex-row items-center gap-2.5 shrink-0" id="links">
@@ -31,21 +31,42 @@ const links = [
 		</div>
 	</div>
 	<div class="space-y-2 mt-2">
-		<p class="font-atkinson text-muted text-[15px] leading-[1.6] opacity-0 animate-fadeIn [animation-delay:0.25s]">
+		<p class="font-atkinson text-muted text-section leading-[1.6] opacity-0 animate-fadeIn [animation-delay:0.25s]">
 			Hello, I'm a 4th Year IT student @ <strong class="font-semibold text-text">QCU</strong>.
 		</p>
-		<p class="font-atkinson text-muted text-[15px] leading-[1.6] opacity-0 animate-fadeIn [animation-delay:0.4s]">
+		<p class="font-atkinson text-muted text-section leading-[1.6] opacity-0 animate-fadeIn [animation-delay:0.4s]">
 			I like building things with code, exploring new technologies, and
-			occasionally drawing and reading. Reach out at{" "}
+			occasionally drawing and reading, often while{" "}
+			<span class="np relative inline" data-np>
+				<button
+					type="button"
+					data-np-trigger
+					aria-expanded="false"
+					aria-controls="np-card"
+					class="np-trigger cursor-pointer rounded-sm text-text focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
+				>listening to music</button>
+				<span id="np-card" role="dialog" aria-label="Music status" data-np-card data-place="above" class="np-card" hidden>
+					<span class="np-inner">
+						<span class="np-art" data-np-art aria-hidden="true">
+							<canvas width="56" height="56" data-np-canvas></canvas>
+						</span>
+						<span class="np-meta">
+							<span class="np-label font-plexMono" data-np-label>last played</span>
+							<a class="np-title font-archivo" data-np-title>Nothing to show yet</a>
+							<span class="np-artist font-atkinson" data-np-artist></span>
+						</span>
+					</span>
+				</span>
+			</span>{"."} Reach out at{" "}
 			<a
 				href="mailto:ecwt26@gmail.com"
-				class="mail relative inline-block text-text rounded-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent/70 focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
+				class="mail relative inline-block text-text rounded-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
 			>ecwt26@gmail.com</a>{" "}
 			<button
 				type="button"
 				data-copy-email="ecwt26@gmail.com"
 				aria-label="Copy email address"
-				class="inline-flex items-baseline cursor-pointer rounded-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent/70 focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
+				class="inline-flex items-baseline cursor-pointer rounded-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
 			>
 				<svg
 					class="shrink-0 translate-y-[2px]"
@@ -77,7 +98,18 @@ const links = [
 		position: absolute;
 		inset: auto 0 0 0;
 		height: 2px;
-		background: radial-gradient(circle, var(--accent) 0.85px, transparent 1.1px) 0 0 / 5px 2px repeat-x;
+		/* the footer's blues (water -> sky -> water), one shade per dot, so the shade travels with the dots */
+		background:
+			radial-gradient(circle at 2.5px 1px, rgb(38 102 178) 0.85px, transparent 1.1px),
+			radial-gradient(circle at 7.5px 1px, rgb(50 120 187) 0.85px, transparent 1.1px),
+			radial-gradient(circle at 12.5px 1px, rgb(61 139 196) 0.85px, transparent 1.1px),
+			radial-gradient(circle at 17.5px 1px, rgb(72 158 205) 0.85px, transparent 1.1px),
+			radial-gradient(circle at 22.5px 1px, rgb(84 176 214) 0.85px, transparent 1.1px),
+			radial-gradient(circle at 27.5px 1px, rgb(72 158 205) 0.85px, transparent 1.1px),
+			radial-gradient(circle at 32.5px 1px, rgb(61 139 196) 0.85px, transparent 1.1px),
+			radial-gradient(circle at 37.5px 1px, rgb(50 120 187) 0.85px, transparent 1.1px);
+		background-size: 40px 2px;
+		background-repeat: repeat-x;
 		opacity: 0;
 		transform: translateY(2px);
 		clip-path: inset(0 100% 0 0);
@@ -91,7 +123,12 @@ const links = [
 		opacity: 1;
 		transform: translateY(0);
 		clip-path: inset(0);
-		animation: dots-march 1s linear infinite;
+		animation: mail-march 8s linear infinite;
+	}
+	@keyframes mail-march {
+		to {
+			background-position-x: 40px;
+		}
 	}
 	@keyframes dots-march {
 		to {
@@ -156,6 +193,166 @@ const links = [
 			transform: none;
 		}
 	}
+
+	/* ---- now playing (inline trigger + dithered popover) ---- */
+	.np-trigger {
+		text-decoration: underline dotted transparent;
+		text-decoration-thickness: 1px;
+		text-underline-offset: 3px;
+		transition:
+			color 200ms ease,
+			text-decoration-color 200ms ease;
+	}
+	.np-trigger:hover,
+	.np-trigger:focus-visible,
+	.np-trigger[aria-expanded="true"] {
+		text-decoration-color: var(--extraMuted);
+	}
+	/* live: accent text with the same marching dots as the email hover, running whenever something plays */
+	[data-np][data-live] .np-trigger {
+		color: var(--accent);
+		text-decoration: none;
+		background: radial-gradient(circle, var(--accent) 0.85px, transparent 1.1px) 0 100% / 5px 2px repeat-x;
+		animation: dots-march 1s linear infinite;
+	}
+
+	.np-card {
+		position: absolute;
+		left: 0;
+		z-index: 50;
+		display: block;
+		width: 16rem; /* fixed: never resizes with the track name */
+		max-width: calc(100vw - 3rem);
+		font-style: normal;
+		text-align: left;
+		opacity: 0;
+		translate: var(--np-shift, 0px) 4px;
+		filter: blur(2px);
+		pointer-events: none;
+		transition:
+			opacity 120ms cubic-bezier(0.22, 1, 0.36, 1),
+			translate 120ms cubic-bezier(0.22, 1, 0.36, 1),
+			filter 120ms cubic-bezier(0.22, 1, 0.36, 1);
+	}
+	.np-card[data-place="above"] {
+		bottom: 100%;
+		padding-bottom: 8px; /* hover bridge: keeps the card open while the cursor crosses the gap */
+	}
+	.np-card[data-place="below"] {
+		top: 100%;
+		padding-top: 8px;
+		translate: var(--np-shift, 0px) -4px;
+	}
+	.np-card[data-open] {
+		opacity: 1;
+		translate: var(--np-shift, 0px) 0;
+		filter: none;
+		pointer-events: auto;
+		transition-duration: 180ms;
+	}
+	.np-inner {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		gap: 14px;
+		height: 84px;
+		padding: 14px 18px 14px 14px;
+		background: var(--bg);
+		border-radius: var(--radius-card);
+		box-shadow: var(--shadow-popover);
+	}
+	.np-art {
+		display: block;
+		flex: none;
+		width: 56px;
+		height: 56px;
+		overflow: hidden;
+		border-radius: var(--radius-art);
+		background: color-mix(in srgb, var(--extraMuted) 14%, var(--bg));
+	}
+	.np-art canvas,
+	.np-art img {
+		display: block;
+		width: 100%;
+		height: 100%;
+		image-rendering: pixelated;
+	}
+	/* fallback when pixels can't be read (CORS): flat, high-contrast greyscale */
+	.np-art img {
+		object-fit: cover;
+		filter: grayscale(1) contrast(1.6) brightness(1.05);
+	}
+	.np-meta {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		justify-content: center;
+		gap: 2px;
+		flex: 1;
+		min-width: 0;
+		text-align: left;
+	}
+	.np-label {
+		font-size: var(--font-size-label);
+		letter-spacing: 0.02em;
+		line-height: 1.2;
+		color: var(--extraMuted);
+		margin-bottom: 2px;
+	}
+	.np-title {
+		display: block;
+		width: 100%;
+		font-size: 14px;
+		font-weight: 600;
+		line-height: 1.3;
+		color: var(--text);
+		max-width: 100%;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		border-radius: var(--radius-inline);
+		text-decoration: underline dotted transparent;
+		text-decoration-thickness: 1px;
+		text-underline-offset: 3px;
+		transition: text-decoration-color 200ms ease;
+	}
+	a.np-title:hover,
+	a.np-title:focus-visible {
+		text-decoration-color: var(--accent);
+	}
+	a.np-title:focus-visible {
+		outline: none;
+		box-shadow: 0 0 0 var(--focus-ring-width) color-mix(in srgb, var(--accent) 70%, transparent);
+	}
+	.np-artist {
+		display: block;
+		width: 100%;
+		font-size: 13px;
+		line-height: 1.3;
+		color: var(--muted);
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.np-artist:empty {
+		display: none;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		[data-np][data-live] .np-trigger {
+			animation: none;
+		}
+		.np-trigger,
+		.np-card,
+		.np-card[data-open] {
+			transition: opacity 120ms linear;
+			filter: none;
+		}
+		.np-card,
+		.np-card[data-place="below"],
+		.np-card[data-open] {
+			translate: var(--np-shift, 0px) 0;
+		}
+	}
 </style>
 
 <script>
@@ -184,4 +381,234 @@ const links = [
 			status!.textContent = "";
 		}, 1600);
 	});
+</script>
+
+<script>
+	interface NowPlayingResponse {
+		isPlaying: boolean;
+		title?: string;
+		artist?: string;
+		albumArt?: string | null;
+		songUrl?: string;
+	}
+
+	const root = document.querySelector<HTMLElement>("[data-np]");
+	const trigger = root?.querySelector<HTMLButtonElement>("[data-np-trigger]");
+	const card = root?.querySelector<HTMLElement>("[data-np-card]");
+	const label = root?.querySelector<HTMLElement>("[data-np-label]");
+	const titleEl = root?.querySelector<HTMLAnchorElement>("[data-np-title]");
+	const artistEl = root?.querySelector<HTMLElement>("[data-np-artist]");
+	const art = root?.querySelector<HTMLElement>("[data-np-art]");
+	const canvas = root?.querySelector<HTMLCanvasElement>("[data-np-canvas]");
+
+	if (root && trigger && card && label && titleEl && artistEl && art && canvas) {
+		const ENDPOINT = "https://spot-api-orcin.vercel.app/api/nowPlaying";
+		const LEVELS = 4; // shades per colour channel (4 -> 64 colours); lower = chunkier
+		const GRID = 56; // dither cells; one cell = one css px at the 56px art box
+		const canHover = matchMedia("(hover: hover)");
+
+		// ---- 8x8 Bayer matrix, built like the footer's (Boat.astro) with 3 bits per axis -> 64 tones
+		const BITS = 3;
+		const MASK = (1 << BITS) - 1;
+		const BAYER = Float32Array.from({ length: 1 << (2 * BITS) }, (_, i) => {
+			const x = i & MASK, y = i >> BITS;
+			let v = 0;
+			for (let b = 0; b < BITS; b++) {
+				const xb = (x >> b) & 1, yb = (y >> b) & 1;
+				v = v * 4 + (((xb ^ yb) << 1) | yb);
+			}
+			return (v + 0.5) / (1 << (2 * BITS));
+		});
+
+		const off = document.createElement("canvas");
+		off.width = off.height = GRID;
+		const octx = off.getContext("2d", { willReadFrequently: true });
+		const ctx = canvas.getContext("2d");
+		let source: HTMLImageElement | null = null;
+
+		// returns false if the pixels can't be read (tainted canvas)
+		function dither(img: HTMLImageElement): boolean {
+			if (!octx || !ctx) return false;
+			try {
+				// cover-crop to a square
+				const s = Math.min(img.naturalWidth, img.naturalHeight);
+				octx.drawImage(img, (img.naturalWidth - s) / 2, (img.naturalHeight - s) / 2, s, s, 0, 0, GRID, GRID);
+				const d = octx.getImageData(0, 0, GRID, GRID).data;
+				// colour-preserving ordered dither: each channel is snapped to a few levels,
+				// with the Bayer threshold deciding which way every pixel rounds
+				const out = ctx.createImageData(GRID, GRID);
+				const steps = LEVELS - 1;
+				for (let y = 0, i = 0; y < GRID; y++) {
+					const row = (y & MASK) << BITS;
+					for (let x = 0; x < GRID; x++, i += 4) {
+						const t = BAYER[row | (x & MASK)];
+						for (let c = 0; c < 3; c++) {
+							let v = d[i + c] / 255;
+							v = Math.min(Math.max((v - 0.5) * 1.15 + 0.5, 0), 1); // slight contrast
+							out.data[i + c] = (Math.floor(v * steps + t) / steps) * 255;
+						}
+						out.data[i + 3] = 255;
+					}
+				}
+				ctx.putImageData(out, 0, 0);
+				return true;
+			} catch {
+				return false; // SecurityError: CORS blocked the pixel read
+			}
+		}
+
+		function showArt(url: string | null | undefined) {
+			art!.querySelectorAll("img").forEach((n) => n.remove());
+			canvas!.hidden = false;
+			source = null;
+			ctx?.clearRect(0, 0, GRID, GRID);
+			if (!url || !url.startsWith("https://")) return; // empty tinted square as placeholder
+
+			const img = new Image();
+			img.crossOrigin = "anonymous";
+			img.onload = () => {
+				if (dither(img)) source = img;
+				else fallback(url);
+			};
+			img.onerror = () => fallback(url); // no CORS headers -> can't read pixels
+			img.src = url;
+		}
+
+		// plain <img> (no pixel access needed), flattened with CSS greyscale + contrast
+		function fallback(url: string) {
+			canvas!.hidden = true;
+			const img = new Image();
+			img.alt = "";
+			img.decoding = "async";
+			img.onerror = () => img.remove(); // leaves the placeholder square
+			img.src = url;
+			art!.append(img);
+		}
+
+		// ---- open / close ----
+		let open = false;
+		let pinned = false; // opened by click/tap; hover-out won't close it
+		let closeTimer = 0;
+
+		function place() {
+			// above by default; flip below when there's no room, and nudge sideways to stay on screen
+			card!.style.setProperty("--np-shift", "0px");
+			const t = trigger!.getBoundingClientRect();
+			const h = card!.offsetHeight;
+			card!.dataset.place = t.top - h < 8 && window.innerHeight - t.bottom > h ? "below" : "above";
+			const w = card!.offsetWidth;
+			const left = t.left;
+			const maxLeft = document.documentElement.clientWidth - 12 - w;
+			const shift = Math.min(0, maxLeft - left) ;
+			const minShift = 12 - left;
+			card!.style.setProperty("--np-shift", `${Math.max(shift, minShift)}px`);
+		}
+
+		function setOpen(v: boolean) {
+			if (v === open) return;
+			open = v;
+			clearTimeout(closeTimer);
+			trigger!.setAttribute("aria-expanded", String(v));
+			if (v) {
+				card!.hidden = false;
+				place();
+				requestAnimationFrame(() => card!.toggleAttribute("data-open", true));
+			} else {
+				pinned = false;
+				card!.removeAttribute("data-open");
+				closeTimer = window.setTimeout(() => {
+					if (!open) card!.hidden = true;
+				}, 200);
+			}
+		}
+
+		const scheduleClose = () => {
+			clearTimeout(closeTimer);
+			closeTimer = window.setTimeout(() => !pinned && !root.matches(":focus-within") && setOpen(false), 120);
+		};
+
+		root.addEventListener("pointerenter", (e) => {
+			if (e.pointerType === "touch" || !canHover.matches) return;
+			clearTimeout(closeTimer);
+			setOpen(true);
+		});
+		root.addEventListener("pointerleave", (e) => {
+			if (e.pointerType === "touch" || !canHover.matches) return;
+			scheduleClose();
+		});
+		root.addEventListener("focusin", (e) => {
+			// keyboard focus opens it; a mouse/tap press is handled by the click toggle
+			if ((e.target as HTMLElement).matches(":focus-visible")) setOpen(true);
+		});
+		root.addEventListener("focusout", (e) => {
+			if (!root.contains(e.relatedTarget as Node)) scheduleClose();
+		});
+		trigger.addEventListener("click", () => {
+			if (open && pinned) setOpen(false);
+			else {
+				setOpen(true);
+				pinned = true;
+			}
+		});
+		document.addEventListener("pointerdown", (e) => {
+			if (open && !root.contains(e.target as Node)) setOpen(false);
+		});
+		document.addEventListener("keydown", (e) => {
+			if (e.key === "Escape" && open) {
+				setOpen(false);
+				trigger.focus({ preventScroll: true });
+			}
+		});
+		addEventListener("resize", () => open && place());
+		addEventListener("scroll", () => open && place(), { passive: true });
+
+		// ---- data ----
+		let lastKey = "";
+		let lastArt: string | null | undefined;
+		let artLoaded = false;
+
+		function render(data: NowPlayingResponse) {
+			const live = !!data.isPlaying;
+			if (live) root!.setAttribute("data-live", "");
+			else root!.removeAttribute("data-live");
+			label!.textContent = live ? "playing" : "last played";
+			titleEl!.textContent = data.title || "Nothing to show yet";
+			artistEl!.textContent = data.artist ?? "";
+			if (data.songUrl?.startsWith("https://") && data.title) {
+				titleEl!.href = data.songUrl;
+				titleEl!.target = "_blank";
+				titleEl!.rel = "noopener noreferrer";
+			} else {
+				titleEl!.removeAttribute("href");
+				titleEl!.removeAttribute("target");
+				titleEl!.removeAttribute("rel");
+			}
+			if (open) place();
+		}
+
+		function update() {
+			if (document.hidden) return;
+			fetch(ENDPOINT)
+				.then((res) => {
+					if (!res.ok) throw new Error(String(res.status));
+					return res.json();
+				})
+				.then((data: NowPlayingResponse) => {
+					const key = `${data.isPlaying}|${data.title}|${data.artist}|${data.albumArt}|${data.songUrl}`;
+					if (key === lastKey) return;
+					lastKey = key;
+					render(data);
+					if (!artLoaded || data.albumArt !== lastArt) {
+						artLoaded = true;
+						lastArt = data.albumArt;
+						showArt(data.albumArt);
+					}
+				})
+				.catch(() => {}); // keep last state on failure
+		}
+
+		update();
+		setInterval(update, 20000);
+		document.addEventListener("visibilitychange", update);
+	}
 </script>
