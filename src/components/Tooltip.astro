@@ -1,9 +1,10 @@
 ---
 interface Props {
-	text: string;
+	text?: string;
 	copy?: string; // when set, tooltip is anchored above the trigger with a copy button
+	external?: boolean;
 }
-const { text, copy } = Astro.props;
+const { text, copy, external } = Astro.props;
 ---
 
 <div class="group relative" data-tooltip-trigger data-copy={copy}>
@@ -13,7 +14,8 @@ const { text, copy } = Astro.props;
 		data-tooltip-content
 		class:list={[
 			"absolute top-0 left-0 z-50 whitespace-nowrap px-2.5 py-1",
-			copy && "flex items-center gap-1.5 pb-2.5 group-hover:pointer-events-auto group-focus-within:pointer-events-auto",
+			(copy || external) && "flex items-center gap-1.5",
+			copy && "pb-2.5 group-hover:pointer-events-auto group-focus-within:pointer-events-auto",
 			"font-plexMono text-[10px] font-semibold tracking-widest text-text/90",
 			"pointer-events-none opacity-0 blur-[2px] translate-y-1",
 			"[text-shadow:0_1px_2px_rgba(0,0,0,0.12)]",
@@ -24,6 +26,9 @@ const { text, copy } = Astro.props;
 		]}
 	>
 		{text}
+		{external && (
+			<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" class:list={[text ? "size-3" : "size-4", "shrink-0 opacity-75"]}><path d="M200,64V168a8,8,0,0,1-16,0V83.31L69.66,197.66a8,8,0,0,1-11.32-11.32L172.69,72H88a8,8,0,0,1,0-16H192A8,8,0,0,1,200,64Z"></path></svg>
+		)}
 		{copy && (
 			<button
 				type="button"
