@@ -2,17 +2,6 @@
 @import url('https://fonts.googleapis.com/css2?family=Archivo:ital,wght@0,100..900;1,100..900&display=swap');
 @import "tailwindcss";
 
-html, body {
-  overflow-x: hidden;
-  overscroll-behavior-x: none;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-}
-
-html::-webkit-scrollbar {
-  display: none;
-}
-
 ::selection {
   background-color: color-mix(in srgb, var(--accent) 40%, transparent);
 }
@@ -20,20 +9,20 @@ html::-webkit-scrollbar {
 @theme {
   --color-bg: var(--bg);
   --color-text: var(--text);
-  --color-svgHover: var(--svgHover);
   --color-muted: var(--muted);
 	--color-xtraMuted: var(--extraMuted);
   --color-accent: var(--accent);
-  --color-button-bg: var(--button-bg);
   --color-button-border: var(--button-border);
+  --color-focus-ring: var(--focus-ring-color);
 
-	--font-archivo: 'Archivo', sans-serif;
-	--font-plexMono: 'IBM Plex Mono', sans-serif;
-	--font-atkinson: 'Atkinson Hyperlegible', sans-serif;
+	--font-archivo: var(--font-family-archivo);
+	--font-plexMono: var(--font-family-plex-mono);
+	--font-atkinson: var(--font-family-atkinson);
+  --text-copy: var(--font-size-copy);
+  --text-section: var(--font-size-section);
 
-  /* vertical rhythm: section-to-section, item-to-item (heading gap lives in Seperator) */
-  --spacing-section: 1.75rem;
-  --spacing-item: 0.375rem;
+  --spacing-section: var(--section-gap);
+  --spacing-item: var(--item-gap);
 
   --animate-fadeIn: fadeIn 0.4s ease-out forwards;
 
@@ -46,14 +35,31 @@ html::-webkit-scrollbar {
 :root {
   --bg: white;
   --text: #282828;
-  --svgHover: #1b1b1b;
   --muted: #504945;
   --extraMuted: #6e6a67;
   --accent: #f08b89;
-  --button-bg: rgba(255, 255, 255, 0.75);
   --button-border: rgba(0, 0, 0, 0.08);
-}
 
+  --font-family-archivo: 'Archivo', sans-serif;
+  --font-family-plex-mono: 'IBM Plex Mono', sans-serif;
+  --font-family-atkinson: 'Atkinson Hyperlegible', sans-serif;
+  --font-size-label: 10px;
+  --font-size-copy: 13.5px;
+  --font-size-section: 15px;
+
+  --section-gap: 1.75rem;
+  --item-gap: 0.375rem;
+
+  --radius-inline: 2px;
+  --radius-art: 8px;
+  --radius-card: 16px;
+  --focus-ring-color: color-mix(in oklab, var(--accent) 70%, transparent);
+  --focus-ring-width: 1px;
+  --shadow-tooltip-text: 0 1px 2px rgba(0, 0, 0, 0.12);
+  --shadow-popover:
+    0 0 0 1px color-mix(in srgb, var(--extraMuted) 12%, transparent),
+    0 10px 30px -6px rgba(0, 0, 0, 0.16);
+}
 
 body {
   margin: 0;
@@ -70,27 +76,21 @@ body {
   box-sizing: border-box;
 }
 
-  .bridge {
-    display: block;
-    width: 100vw;
-    margin-left: calc(50% - 50vw);
-    color: var(--c);
-    image-rendering: pixelated;
-    pointer-events: none;
-    user-select: none;
+.content-column {
+  width: 100%;
+  max-width: 24rem;
+  padding-inline: 1.5rem;
+}
+
+@media (min-width: 48rem) {
+  .content-column {
+    width: 36rem;
+    max-width: none;
+    padding-inline: 0;
   }
-
-
-.marquee .marquee-text {
-  animation: marquee var(--dur) ease-in-out infinite alternate;
 }
-@keyframes marquee {
-  0%, 15% { transform: translateX(0); }
-  85%, 100% { transform: translateX(var(--shift)); }
-}
+
 @media (prefers-reduced-motion: reduce) {
-  .marquee .marquee-text { animation: none; }
-  .marquee-box { text-overflow: ellipsis; }
   .animate-fadeIn {
     animation-duration: 0.01ms !important;
     animation-delay: 0ms !important;

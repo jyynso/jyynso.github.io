@@ -20,9 +20,9 @@ const projects: {
 ];
 ---
 
-<div class="w-full max-w-sm md:max-w-none md:w-xl px-6 md:px-0 opacity-0 animate-fadeIn [animation-delay:0.8s]">
-	<h2 class="font-archivo text-[15px] font-semibold tracking-tight text-text">Projects</h2>
-	<Seperator />
+<div class="content-column opacity-0 animate-fadeIn [animation-delay:0.8s]">
+	<h2 class="font-archivo text-section font-semibold tracking-tight text-text">Projects</h2>
+	<div class="mt-1.5 mb-2.5"><Seperator /></div>
 	<div class="flex flex-col gap-item">
 		{projects.map((project) => <Project {...project} />)}
 	</div>

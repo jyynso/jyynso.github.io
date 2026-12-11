@@ -21,7 +21,7 @@ const links = [
 ];
 ---
 
-<div class="w-full max-w-sm md:max-w-none md:w-xl px-6 md:px-0">
+<div class="content-column">
 	<div class="flex flex-row items-center justify-between opacity-0 animate-fadeIn [animation-delay:0.1s]">
 		<h1 class="font-archivo my-2 text-2xl font-semibold tracking-tight text-text">Jobert Ecawat</h1>
 		<div class="flex flex-row items-center gap-2.5 shrink-0" id="links">
@@ -31,10 +31,10 @@ const links = [
 		</div>
 	</div>
 	<div class="space-y-2 mt-2">
-		<p class="font-atkinson text-muted text-[15px] leading-[1.6] opacity-0 animate-fadeIn [animation-delay:0.25s]">
+		<p class="font-atkinson text-muted text-section leading-[1.6] opacity-0 animate-fadeIn [animation-delay:0.25s]">
 			Hello, I'm a 4th Year IT student @ <strong class="font-semibold text-text">QCU</strong>.
 		</p>
-		<p class="font-atkinson text-muted text-[15px] leading-[1.6] opacity-0 animate-fadeIn [animation-delay:0.4s]">
+		<p class="font-atkinson text-muted text-section leading-[1.6] opacity-0 animate-fadeIn [animation-delay:0.4s]">
 			I like building things with code, exploring new technologies, and
 			occasionally drawing and reading, often while{" "}
 			<span class="np relative inline" data-np>
@@ -43,7 +43,7 @@ const links = [
 					data-np-trigger
 					aria-expanded="false"
 					aria-controls="np-card"
-					class="np-trigger cursor-pointer rounded-sm text-text focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent/70 focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
+					class="np-trigger cursor-pointer rounded-sm text-text focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
 				>listening to music</button>
 				<span id="np-card" role="dialog" aria-label="Music status" data-np-card data-place="above" class="np-card" hidden>
 					<span class="np-inner">
@@ -60,13 +60,13 @@ const links = [
 			</span>{"."} Reach out at{" "}
 			<a
 				href="mailto:ecwt26@gmail.com"
-				class="mail relative inline-block text-text rounded-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent/70 focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
+				class="mail relative inline-block text-text rounded-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
 			>ecwt26@gmail.com</a>{" "}
 			<button
 				type="button"
 				data-copy-email="ecwt26@gmail.com"
 				aria-label="Copy email address"
-				class="inline-flex items-baseline cursor-pointer rounded-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent/70 focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
+				class="inline-flex items-baseline cursor-pointer rounded-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
 			>
 				<svg
 					class="shrink-0 translate-y-[2px]"
@@ -258,10 +258,8 @@ const links = [
 		height: 84px;
 		padding: 14px 18px 14px 14px;
 		background: var(--bg);
-		border-radius: 16px;
-		box-shadow:
-			0 0 0 1px color-mix(in srgb, var(--extraMuted) 12%, transparent),
-			0 10px 30px -6px rgba(0, 0, 0, 0.16);
+		border-radius: var(--radius-card);
+		box-shadow: var(--shadow-popover);
 	}
 	.np-art {
 		display: block;
@@ -269,7 +267,7 @@ const links = [
 		width: 56px;
 		height: 56px;
 		overflow: hidden;
-		border-radius: 8px;
+		border-radius: var(--radius-art);
 		background: color-mix(in srgb, var(--extraMuted) 14%, var(--bg));
 	}
 	.np-art canvas,
@@ -295,7 +293,7 @@ const links = [
 		text-align: left;
 	}
 	.np-label {
-		font-size: 10px;
+		font-size: var(--font-size-label);
 		letter-spacing: 0.02em;
 		line-height: 1.2;
 		color: var(--extraMuted);
@@ -312,7 +310,7 @@ const links = [
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
-		border-radius: 2px;
+		border-radius: var(--radius-inline);
 		text-decoration: underline dotted transparent;
 		text-decoration-thickness: 1px;
 		text-underline-offset: 3px;
@@ -324,7 +322,7 @@ const links = [
 	}
 	a.np-title:focus-visible {
 		outline: none;
-		box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 70%, transparent);
+		box-shadow: 0 0 0 var(--focus-ring-width) color-mix(in srgb, var(--accent) 70%, transparent);
 	}
 	.np-artist {
 		display: block;
