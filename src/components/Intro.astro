@@ -11,7 +11,7 @@ const links = [
 			'<path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"></path>',
 	},
 	{
-		href: "https://www.linkedin.com/in/jobert-ecawat",
+		href: "https://www.linkedin.com/in/ecwt/",
 		title: "linkedin",
 		brand: "#0A66C2",
 		viewBox: "0 0 448 512",
@@ -43,6 +43,7 @@ const links = [
 					data-np-trigger
 					aria-expanded="false"
 					aria-controls="np-card"
+					aria-haspopup="dialog"
 					class="np-trigger cursor-pointer rounded-sm text-text focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
 				>listening to music</button>
 				<span id="np-card" role="dialog" aria-label="Music status" data-np-card data-place="above" class="np-card" hidden>
@@ -87,7 +88,7 @@ const links = [
 					<path class="ico-check" pathLength="1" d="M3 8.5l3.5 3.5L13 4.5" />
 				</svg>
 			</button>
-			<span class="sr-only" aria-live="polite" data-copy-status></span>
+			<span class="sr-only" role="status" aria-live="polite" aria-atomic="true" data-copy-status></span>
 		</p>
 	</div>
 </div>
@@ -362,19 +363,29 @@ const links = [
 
 	btn?.addEventListener("click", async () => {
 		const email = btn.dataset.copyEmail!;
+		let copied = false;
 		try {
 			await navigator.clipboard.writeText(email);
+			copied = true;
 		} catch {
 			const t = document.createElement("textarea");
 			t.value = email;
 			t.style.cssText = "position:fixed;opacity:0";
-			document.body.append(t);
-			t.select();
-			document.execCommand("copy");
-			t.remove();
+			try {
+				document.body.append(t);
+				t.select();
+				copied = document.execCommand("copy");
+			} catch {
+				copied = false;
+			} finally {
+				t.remove();
+			}
 		}
-		btn.dataset.copied = "";
-		status!.textContent = "Copied email address";
+		if (copied) btn.dataset.copied = "";
+		else delete btn.dataset.copied;
+		status!.textContent = copied
+			? "Copied email address"
+			: "Unable to copy email address";
 		clearTimeout(timer);
 		timer = window.setTimeout(() => {
 			delete btn.dataset.copied;

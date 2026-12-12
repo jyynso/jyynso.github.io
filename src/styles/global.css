@@ -41,10 +41,10 @@
   --button-border: rgba(0, 0, 0, 0.08);
 
   --font-family-archivo: 'Archivo', sans-serif;
-  --font-family-plex-mono: 'IBM Plex Mono', sans-serif;
+  --font-family-plex-mono: 'IBM Plex Mono', monospace;
   --font-family-atkinson: 'Atkinson Hyperlegible', sans-serif;
   --font-size-label: 10px;
-  --font-size-copy: 13.5px;
+  --font-size-copy: 14px;
   --font-size-section: 15px;
 
   --section-gap: 1.75rem;
