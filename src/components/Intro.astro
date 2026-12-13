@@ -97,7 +97,7 @@ const links = [
 	.mail::after {
 		content: "";
 		position: absolute;
-		inset: auto 0 0 0;
+		inset: auto 0 3px 0;
 		height: 2px;
 		/* the footer's blues (water -> sky -> water), one shade per dot, so the shade travels with the dots */
 		background:
@@ -115,16 +115,30 @@ const links = [
 		transform: translateY(2px);
 		clip-path: inset(0 100% 0 0);
 		transition:
-			opacity 200ms ease,
-			transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
-			clip-path 300ms cubic-bezier(0.22, 1, 0.36, 1);
+			opacity 120ms ease-out,
+			transform 0s 120ms,
+			clip-path 0s 120ms;
+		animation: mail-march 8s linear infinite;
 	}
-	.mail:hover::after,
 	.mail:focus-visible::after {
 		opacity: 1;
 		transform: translateY(0);
 		clip-path: inset(0);
-		animation: mail-march 8s linear infinite;
+		transition:
+			opacity 200ms ease,
+			transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+			clip-path 200ms cubic-bezier(0.22, 1, 0.36, 1);
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.mail:hover::after {
+			opacity: 1;
+			transform: translateY(0);
+			clip-path: inset(0);
+			transition:
+				opacity 200ms ease,
+				transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+				clip-path 200ms cubic-bezier(0.22, 1, 0.36, 1);
+		}
 	}
 	@keyframes mail-march {
 		to {
@@ -159,7 +173,7 @@ const links = [
 		stroke-dashoffset: 1; /* path fully undrawn */
 		transition:
 			opacity 80ms linear,
-			stroke-dashoffset 150ms ease-in;
+			stroke-dashoffset 150ms cubic-bezier(0.22, 1, 0.36, 1);
 	}
 	button[data-copied] .ico-copy {
 		opacity: 0;
@@ -177,10 +191,11 @@ const links = [
 			transform: none;
 			clip-path: none;
 			transition: opacity 200ms linear;
+			animation: none;
 		}
 		.mail:hover::after,
 		.mail:focus-visible::after {
-			animation: none;
+			transition: opacity 200ms linear;
 		}
 		.ico-copy,
 		.ico-check {
