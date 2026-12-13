@@ -49,7 +49,7 @@ const links = [
 				<span id="np-card" role="dialog" aria-label="Music status" data-np-card data-place="above" class="np-card" hidden>
 					<span class="np-inner">
 						<span class="np-art" data-np-art aria-hidden="true">
-							<canvas width="56" height="56" data-np-canvas></canvas>
+							<canvas width="28" height="28" data-np-canvas></canvas>
 						</span>
 						<span class="np-meta">
 							<span class="np-label font-plexMono" data-np-label>last played</span>
@@ -415,7 +415,7 @@ const links = [
 	if (root && trigger && card && label && titleEl && artistEl && art && canvas) {
 		const ENDPOINT = "https://spot-api-orcin.vercel.app/api/nowPlaying";
 		const LEVELS = 4; // shades per colour channel (4 -> 64 colours); lower = chunkier
-		const GRID = 56; // dither cells; one cell = one css px at the 56px art box
+		const GRID = 28; // dither cells; the canvas is scaled up (pixelated) to the 56px art box, so lower = chunkier
 		const canHover = matchMedia("(hover: hover)");
 
 		// ---- 8x8 Bayer matrix, built like the footer's (Boat.astro) with 3 bits per axis -> 64 tones
@@ -468,18 +468,53 @@ const links = [
 			}
 		}
 
-		function showArt(url: string | null | undefined) {
+		// same easing/blur/offset as the card itself; reduced motion gets a plain fade
+		const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+		function pop(els: Element[]) {
+			els.forEach((el, i) =>
+				el.animate(
+					reduceMotion.matches
+						? [{ opacity: 0 }, { opacity: 1 }]
+						: [
+								{ opacity: 0, transform: "translateY(6px)", filter: "blur(2px)" },
+								{ opacity: 1, transform: "none", filter: "none" },
+							],
+					{ duration: 220, delay: i * 35, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "backwards" },
+				),
+			);
+		}
+
+		let artReady = () => {}; // runs when the new art is actually on screen
+		function showArt(url: string | null | undefined, animate = false) {
+			artReady = animate ? () => pop([art!]) : () => {};
 			art!.querySelectorAll("img").forEach((n) => n.remove());
 			canvas!.hidden = false;
 			source = null;
 			ctx?.clearRect(0, 0, GRID, GRID);
 			if (!url || !url.startsWith("https://")) return; // empty tinted square as placeholder
 
+			// reuse the dithered result from a previous visit: no network, no flash
+			try {
+				const c = JSON.parse(localStorage.getItem("npArt") || "null");
+				if (c?.url === url && c.grid === GRID) {
+					const cached = new Image();
+					cached.onload = () => {
+						ctx?.drawImage(cached, 0, 0);
+						artReady();
+					};
+					cached.src = c.d;
+					return;
+				}
+			} catch {}
+
 			const img = new Image();
 			img.crossOrigin = "anonymous";
 			img.onload = () => {
-				if (dither(img)) source = img;
-				else fallback(url);
+				if (dither(img)) {
+					source = img;
+					artReady();
+					try { localStorage.setItem("npArt", JSON.stringify({ url, grid: GRID, d: canvas!.toDataURL() })); } catch {}
+				} else fallback(url);
 			};
 			img.onerror = () => fallback(url); // no CORS headers -> can't read pixels
 			img.src = url;
@@ -493,6 +528,7 @@ const links = [
 			img.decoding = "async";
 			img.onerror = () => img.remove(); // leaves the placeholder square
 			img.src = url;
+			img.onload = () => artReady();
 			art!.append(img);
 		}
 
@@ -575,6 +611,7 @@ const links = [
 
 		// ---- data ----
 		let lastKey = "";
+		let lastTrack = "";
 		let lastArt: string | null | undefined;
 		let artLoaded = false;
 
@@ -597,6 +634,23 @@ const links = [
 			if (open) place();
 		}
 
+		function apply(data: NowPlayingResponse) {
+			const track = `${data.title}|${data.artist}`;
+			if (!data.albumArt && track === lastTrack) data.albumArt = lastArt; // same song, flaky lookup: keep the art we have
+			lastTrack = track;
+			const key = `${data.isPlaying}|${data.title}|${data.artist}|${data.albumArt}|${data.songUrl}`;
+			if (key === lastKey) return;
+			const swap = open && !!lastKey; // card visible and showing a previous track
+			lastKey = key;
+			render(data);
+			if (swap) pop([label!, titleEl!, artistEl!]);
+			if (!artLoaded || data.albumArt !== lastArt) {
+				artLoaded = true;
+				lastArt = data.albumArt;
+				showArt(data.albumArt, swap);
+			}
+		}
+
 		function update() {
 			if (document.hidden) return;
 			fetch(ENDPOINT)
@@ -605,19 +659,20 @@ const links = [
 					return res.json();
 				})
 				.then((data: NowPlayingResponse) => {
-					const key = `${data.isPlaying}|${data.title}|${data.artist}|${data.albumArt}|${data.songUrl}`;
-					if (key === lastKey) return;
-					lastKey = key;
-					render(data);
-					if (!artLoaded || data.albumArt !== lastArt) {
-						artLoaded = true;
-						lastArt = data.albumArt;
-						showArt(data.albumArt);
-					}
+					if (!data.title) return; // never overwrite a good cached track with "nothing"
+					apply(data);
+					try { localStorage.setItem("np", JSON.stringify({ ...data, isPlaying: false })); } catch {}
 				})
-				.catch(() => {}); // keep last state on failure
+				.catch(() => {
+					if (!lastKey) setTimeout(update, 3000); // cold start failed: retry soon, not in 20s
+				});
 		}
 
+		// show the last known track instantly while the (slow, cold-start) API wakes up
+		try {
+			const c = JSON.parse(localStorage.getItem("np") || "null");
+			if (c?.title) apply(c);
+		} catch {}
 		update();
 		setInterval(update, 20000);
 		document.addEventListener("visibilitychange", update);
