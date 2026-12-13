@@ -1,5 +1,5 @@
-@import url('https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400;1,700&family=IBM+Plex+Mono:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;1,100;1,200;1,300;1,400;1,500;1,600;1,700&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=Archivo:ital,wght@0,100..900;1,100..900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=IBM+Plex+Mono:wght@400;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Archivo:wght@600&display=swap');
 @import "tailwindcss";
 
 ::selection {
@@ -12,6 +12,7 @@
   --color-muted: var(--muted);
 	--color-xtraMuted: var(--extraMuted);
   --color-accent: var(--accent);
+  --color-accent-text: var(--accent-text);
   --color-button-border: var(--button-border);
   --color-focus-ring: var(--focus-ring-color);
 
@@ -19,6 +20,7 @@
 	--font-plexMono: var(--font-family-plex-mono);
 	--font-atkinson: var(--font-family-atkinson);
   --text-copy: var(--font-size-copy);
+  --text-title: var(--font-size-title);
   --text-section: var(--font-size-section);
 
   --spacing-section: var(--section-gap);
@@ -38,14 +40,16 @@
   --muted: #504945;
   --extraMuted: #6e6a67;
   --accent: #f08b89;
+  --accent-text: #c44d4b;
   --button-border: rgba(0, 0, 0, 0.08);
 
   --font-family-archivo: 'Archivo', sans-serif;
-  --font-family-plex-mono: 'IBM Plex Mono', sans-serif;
+  --font-family-plex-mono: 'IBM Plex Mono', monospace;
   --font-family-atkinson: 'Atkinson Hyperlegible', sans-serif;
-  --font-size-label: 10px;
-  --font-size-copy: 13.5px;
-  --font-size-section: 15px;
+  --font-size-label: 11px;
+  --font-size-copy: 15px;
+  --font-size-title: 16px;
+  --font-size-section: 17px;
 
   --section-gap: 1.75rem;
   --item-gap: 0.375rem;
@@ -53,8 +57,8 @@
   --radius-inline: 2px;
   --radius-art: 8px;
   --radius-card: 16px;
-  --focus-ring-color: color-mix(in oklab, var(--accent) 70%, transparent);
-  --focus-ring-width: 1px;
+  --focus-ring-color: var(--accent-text);
+  --focus-ring-width: 2px;
   --shadow-tooltip-text: 0 1px 2px rgba(0, 0, 0, 0.12);
   --shadow-popover:
     0 0 0 1px color-mix(in srgb, var(--extraMuted) 12%, transparent),
