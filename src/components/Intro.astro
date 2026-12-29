@@ -237,8 +237,8 @@ const links = [
 		left: 0;
 		z-index: 50;
 		display: block;
-		width: 14rem; /* fixed: never resizes with the track name */
-		max-width: calc(100vw - 3rem);
+		width: max-content;
+		max-width: min(14rem, calc(100vw - 3rem));
 		font-style: normal;
 		text-align: left;
 		opacity: 0;
